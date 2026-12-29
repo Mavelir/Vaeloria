@@ -17,6 +17,7 @@ import { criaDespertar } from './abertura/despertar.js';
 import { criaTela } from './tela/tela.js';
 import { criaMenu } from './menu.js';
 import { ajustes } from './ajustes.js';
+import { sons, calaSons, piso } from './mundo/sons.js';
 import { brisa, liga, alterna, musica, som, vivo } from './som.js';
 const $ = i => document.getElementById(i), trava = (v, a, b) => Math.min(b, Math.max(a, v)), ang = a => Math.atan2(Math.sin(a), Math.cos(a));
 const render = new T.WebGLRenderer({ canvas: $('tela'), antialias: true, powerPreference: 'high-performance' }); render.shadowMap.enabled = true; render.shadowMap.type = T.PCFSoftShadowMap; render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.12;
@@ -29,7 +30,7 @@ const guarda = () => { try { localStorage.setItem(CHAVE, JSON.stringify(memoria)
 
 // --- carregamento ---
 // --- pausa (Esc) e tela inicial ---
-let filme = null, pausado = false, pausou = 0; const pausa = v => { if (v === pausado || v && (modo === 'titulo' || modo === 'entrando' || (bolsa.aberta || hud.aberto))) return; pausado = v; filme?.A?.vozes?.espera(v); $('pausa').hidden = !v; if (v) { pausou = performance.now(); for (const k in tecla) tecla[k] = 0; solta(); $('segue').focus({ preventScroll: true }); } else { document.activeElement?.blur(); if (!$('opcoes').children.length) prende(); else $('opcoes').firstChild.focus({ preventScroll: true }); } };
+let filme = null, pausado = false, pausou = 0; const pausa = v => { if (v === pausado || v && (modo === 'titulo' || modo === 'entrando' || (bolsa.aberta || hud.aberto))) return; pausado = v; if (v) calaSons(); filme?.A?.vozes?.espera(v); $('pausa').hidden = !v; if (v) { pausou = performance.now(); for (const k in tecla) tecla[k] = 0; solta(); $('segue').focus({ preventScroll: true }); } else { document.activeElement?.blur(); if (!$('opcoes').children.length) prende(); else $('opcoes').firstChild.focus({ preventScroll: true }); } };
 const marca = () => { if (modo === 'titulo' || modo === 'dorme' || modo === 'cama' || modo === 'entrando' || filme || !memoria.acordou) return; memoria.pos = [+jog.p.x.toFixed(2), +jog.p.z.toFixed(2), +jog.giro.toFixed(2)]; guarda(); }; addEventListener('pagehide', () => marca());
 // larga tudo o que estava acontecendo: as conversas interrompidas ficam sem resposta e a história retoma do último marco
 const telaInicial = () => { marca(); pausa(false); filme?.larga(true); solta(); esperas.length = 0; falando = null; caixa.hidden = true; $('opcoes').replaceChildren(); $('usar').hidden = true; ocupado = 0; papo = naHistoria = false; quemFala = ''; cine.quem = ''; cine.segue = cine.volta = cine.olha = null; rosto.cara = 'calma'; alvo = null; jog.senta = null; jog.v.set(0, 0, 0); jog.sobra.set(0, 0, 0); energia.v = hud.vida.v = hud.poder.v = 1; energia.cansada = false; hud.fecha(); $('cinza').className = $('palpebras').className = $('dica').className = $('regiao').className = ''; for (const id in quarto.portas) quarto.fecha(id); quarto.fechaPorta(); sala.luzPorta(false); liven.ativo = false; liven.rota = []; bota.rota = []; bota.preso = bota.m.visible = bota.solta = false; lugar = quarto; vivo.v = 0; deita(); modo = 'titulo'; corta = true; document.body.classList.remove('jogando', 'hud'); brisa(0); menu.volta(); inicio.menu(); };
@@ -144,10 +145,11 @@ document.addEventListener('fullscreenchange', () => { const on = !!document.full
 addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && podeCheia) { cheia(); e.preventDefault(); } });
 
 // --- um passo do jogo ---
-elfa.passo = () => som('pisa'); const F = new T.Vector3(), Q = new T.Vector3(), L = new T.Vector3();
+elfa.passo = () => som('passo', lugar === mundo ? piso(mundo, jog.p) : 'madeira'); const F = new T.Vector3(), Q = new T.Vector3(), L = new T.Vector3();
 // de onde a câmera do jogo olha para ela
 function terceira(Q, L) { const c = Math.cos(olho.pit), ombro = (lugar === quarto ? 1.42 : 1.5) - elfa.sento * (elfa.assento > .2 ? .35 : .72); L.set(jog.p.x, jog.p.y + ombro, jog.p.z); F.set(Math.sin(olho.yaw) * c, Math.sin(olho.pit), Math.cos(olho.yaw) * c); let d = .35; for (; d < olho.dist; d += .15) if (lugar.tapa(L.x + F.x * d, L.y + F.y * d, L.z + F.z * d)) break; Q.copy(L).addScaledVector(F, Math.max(.35, Math.min(olho.dist, d) - .15)); L.y -= .1; if (lugar === quarto) L.y -= .12; }
 function passo(dt) {
+  if (lugar !== mundo || inicio?.ativo) calaSons();
   if (inicio?.ativo) return inicio.passo(dt); // a tela inicial tem a própria cena
   if (filme && filme.parte !== 'quarto') { if (filme.parte === 'floresta' && filme.A.passo(dt)) { $('cinza').className = 'on ja'; filme.quarto(); } return; }
   t += dt; for (let i = esperas.length - 1; i >= 0; i--) if ((esperas[i].s -= dt) <= 0) esperas.splice(i, 1)[0].ok();
@@ -187,7 +189,7 @@ function passo(dt) {
   else if (modo === 'cine' || modo === 'cama') { Q.copy(cine.p); L.copy(cine.l); if (modo === 'cama') Q.y += Math.sin(t * 4.2) * .012; k = 1 - Math.exp(-dt * cine.k); }
   else terceira(Q, L);
   if (corta) { k = 1; corta = false; } vista.p.lerp(Q, k); vista.l.lerp(L, modo === 'livre' ? Math.min(1, k * 1.4) : k); cam.position.copy(vista.p); cam.lookAt(vista.l); elfa.malha.visible = modo !== 'livre' || cam.position.distanceTo(L) > .75;
-  lugar.anima(dt, t, jog.p, cam.position); if (modo !== 'desperta' || filme.D.t > 24) { brisa(1); musica(); } if (!hud.aberto) render.render(lugar.cena, cam); if (modo === 'desperta' && filme.D.fim && !filme.saindo) filme.fim();
+  lugar.anima(dt, t, jog.p, cam.position); if (lugar === mundo) sons(dt, jog.p, cam, mundo.vivos.aves.eventos); if (modo !== 'desperta' || filme.D.t > 24) { brisa(1); musica(); } if (!hud.aberto) render.render(lugar.cena, cam); if (modo === 'desperta' && filme.D.fim && !filme.saindo) filme.fim();
 }
 // --- ritmo: baixa a nitidez se o computador não acompanhar ---
 let antes = 0, soma = 0, qt = 0, auto = true; let lento = 0, nq = 0, msAntes = 0, desisti = false; const quadro = a => { requestAnimationFrame(quadro); if (!auto) return; if (pausado) { antes = a; return; } const d = Math.min(inicio.ativo ? .25 : .05, (a - antes) / 1000 || .016); if (inicio.ativo && ajustes.imagem === 'auto' && !desisti && a - antes < 200) { lento += a - antes; if (++nq === 45) { const ms = lento / nq, L = inicio.lente; if (msAntes && ms > msAntes * .94) { L.escala = Math.min(1, L.escala + .15); desisti = true; } /* baixar não ajudou: volta */ else if (ms > 25 && (L.escala - .15) * nitidez > .69) { msAntes = ms; L.escala -= .15; } else msAntes = 0; lento = nq = 0; } } if (a - antes < 200 && modo === 'livre' && ajustes.imagem === 'auto') { soma += a - antes; if (++qt === 75) { const ms = soma / qt; if (ms > 27 && nitidez > .7) { nitidez = Math.max(.7, nitidez - .2); ajusta(); } if (ms > 34) mundo.grama.geometry.instanceCount = Math.max(3500, mundo.grama.geometry.instanceCount - 1800); soma = qt = 0; } } antes = a; passo(d); };

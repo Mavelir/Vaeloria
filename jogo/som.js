@@ -21,11 +21,13 @@ export function musica() { // harpa: menor na névoa, maior quando a floresta ac
   if (k % 8 === 0) for (const n of k ? [-7, 0, 5] : [-12, -5, 3 + (vivo.v > .45 ? 1 : 0)]) toca(nota(n), t, 4.2, .05, 'sine');
   if (Math.random() < .5 + vivo.v * .3) toca(nota(e[Math.random() * (5 + vivo.v * 5) | 0] + 12), t + .03, 1.6, .055); proxima = t + .42 - vivo.v * .1;
 }
+// cada chão tem o seu passo
+const PISO = { grama: t => { sopro(t, .13, 1.1, 2600, 1300); sopro(t + .02, .08, .22, 500, 300); }, terra: t => { sopro(t, .09, .42, 850, 380); toca(95, t, .06, .10, 'sine', 60); }, pedra: t => { sopro(t, .045, .8, 2100, 1100); toca(230, t, .045, .06, 'triangle', 130); }, madeira: t => { toca(125 + Math.random() * 18, t, .085, .17, 'triangle', 78); sopro(t, .06, .35, 700, 300); }, molhado: t => { sopro(t, .16, 1.1, 1500, 500); toca(420, t + .03, .06, .025, 'sine', 760); } };
 export const efeito = {
-  pulo: t => toca(300, t, .22, .1, 'sine', 620), pisa: t => sopro(t, .09, .35, 900, 400), cai: t => sopro(t, .16, .7, 500, 180), folhas: t => { sopro(t, .55, 1.6, 600, 3200); toca(520, t, .4, .06, 'sine', 1040); },
+  pulo: t => toca(300, t, .22, .1, 'sine', 620), pisa: t => sopro(t, .09, .35, 900, 400), passo: (t, q) => PISO[q](t + Math.random() * .008), cai: t => sopro(t, .16, .7, 500, 180), folhas: t => { sopro(t, .55, 1.6, 600, 3200); toca(520, t, .4, .06, 'sine', 1040); },
   bolota: t => [0, 4, 7, 12, 16].forEach((n, k) => toca(nota(n + 12), t + k * .09, 1.3, .12)), liberta: t => [12, 19, 24].forEach((n, k) => toca(nota(n + 12), t + k * .06, .8, .07, 'sine')),
   coracao: t => { for (let k = 0; k < 6; k++) { toca(62, t + k * .72, .16, .5, 'sine', 40); toca(56, t + k * .72 + .2, .14, .34, 'sine', 38); } }, batida: t => { for (let k = 0; k < 3; k++) { toca(150, t + k * .17, .09, .42, 'triangle', 80); sopro(t + k * .17, .05, .8, 500, 250); } }, letra: t => toca(520 + Math.random() * 60, t, .04, .012, 'sine'),
   porta: t => { toca(92, t, .5, .09, 'sawtooth', 150); sopro(t, .5, .5, 300, 700); toca(190, t + .02, .06, .25, 'triangle', 120); }, bota: t => { toca(140, t, .07, .3, 'triangle', 70); sopro(t, .06, .6, 700, 260); }, brinca: t => [0, 7, 4, 12].forEach((n, k) => toca(nota(n + 12), t + k * .07, .5, .09)),
   dano: t => { toca(220, t, .45, .18, 'sawtooth', 90); sopro(t, .3, .8, 700, 200); }, agua: t => sopro(t, .5, 1.6, 1500, 300), fim: t => [0, 4, 7, 12, 16, 19, 24].forEach((n, k) => { toca(nota(n), t + k * .16, 3, .1); toca(nota(n + 12), t + k * .16 + .05, 3, .05, 'sine'); }),
 };
-export const som = n => { if (c && c.state === 'running') efeito[n](c.currentTime); };
+export const som = (n, q) => { if (c && c.state === 'running') efeito[n](c.currentTime, q); };
