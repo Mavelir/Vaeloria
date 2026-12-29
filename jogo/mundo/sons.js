@@ -1,6 +1,7 @@
 // Sons do lugar, feitos na hora: pássaros nas árvores, folhas, água do lago, lareira, poço, sapos e grilos.
 // Cada som sai do lado certo do fone e enfraquece com a distância.
 import { saida } from '../som.js';
+import { degrau, LAGUINHO } from './morro.js';
 import { AGUA, LAGO, VALE, COGUMELOS, RAIO_LAGO, CASAS, S, altura, ruido, noCaminho, livre } from './terreno.js';
 const sorte = Math.random, entre = (a, b) => a + sorte() * (b - a);
 let L = null, ligado = false, prox = { ave: 0, fogo: 0, gota: 0, sapo: 0, grilo: 0 };
@@ -26,7 +27,7 @@ export function sons(dt, p, cam, chuta) {
   const e = cam.matrixWorld.elements, lado = (x, z) => { const dx = x - cam.position.x, dz = z - cam.position.z, d = Math.hypot(dx, dz) || 1; return (dx * e[0] + dz * e[2]) / d * Math.min(1, d / 4); };
   const frio = S(34, 12, Math.hypot(p.x - VALE.x, p.z - VALE.z)), dl = Math.hypot(p.x - LAGO.x, p.z - LAGO.z), margem = Math.max(0, Math.abs(dl - RAIO_LAGO) - 1), aberto = Math.max(0, 1 - Math.hypot(p.x, p.z) / 34), mata = (1 - aberto * .65) * (livre(p.x, p.z) ? 1 : .6);
   // água: ondinhas que vão e vêm na margem
-  const ag = (dl < RAIO_LAGO ? .8 : 1) * S(26, 1, margem), on = .72 + Math.sin(t * .9) * .16 + Math.sin(t * 1.7 + 1) * .12, pl = dl > 3 ? lado(LAGO.x + (p.x - LAGO.x) / dl * RAIO_LAGO * .8, LAGO.z + (p.z - LAGO.z) / dl * RAIO_LAGO * .8) * .7 : 0; suave(L.agua.g.gain, ag * on * .085); suave(L.brilho.g.gain, ag * (.5 + Math.sin(t * 2.3) * .3) * .012); suave(L.agua.p.pan, pl); suave(L.brilho.p.pan, pl);
+  const ag = (dl < RAIO_LAGO ? .8 : 1) * S(26, 1, margem), on = .72 + Math.sin(t * .9) * .16 + Math.sin(t * 1.7 + 1) * .12, pl = dl > 3 ? lado(LAGO.x + (p.x - LAGO.x) / dl * RAIO_LAGO * .8, LAGO.z + (p.z - LAGO.z) / dl * RAIO_LAGO * .8) * .7 : 0; const dq = Math.hypot(p.x - LAGUINHO.x, p.z - LAGUINHO.z - 2), qu = S(15, 1.5, dq); /* quedinha do riacho */ suave(L.agua.g.gain, ag * on * .085 + qu * .05); suave(L.brilho.g.gain, ag * (.5 + Math.sin(t * 2.3) * .3) * .012 + qu * .02); suave(L.agua.p.pan, qu ? lado(LAGUINHO.x, LAGUINHO.z + 2) * .7 : pl); suave(L.brilho.p.pan, qu ? lado(LAGUINHO.x, LAGUINHO.z + 2) * .7 : pl);
   // folhas: rajadas lentas
   const raj = .45 + ruido(t * .22, 4) * 1.1; suave(L.folhas.g.gain, mata * raj * raj * .014 * (1 - frio * .5)); suave(L.folhas.p.pan, Math.sin(t * .13) * .5); suave(L.folhas.e.frequency, 2200 + raj * 1100);
   if (t > prox.ave) { prox.ave = t + entre(1.1, 4.6) / (1 - frio * .92); if (sorte() > frio) { const a = sorte() * 6.28, d = entre(9, 34), q = sorte(), s = canal(lado(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d), .085 * (1 - d / 46)); CANTOS[q < .3 ? 0 : q < .55 ? 1 : q < .86 ? 2 : 3](s, t + .02); } }
@@ -39,4 +40,4 @@ export function sons(dt, p, cam, chuta) {
 }
 export function calaSons() { if (!ligado) return; ligado = false; if (L) { const t = L.c.currentTime; L.geral.gain.cancelScheduledValues(t); L.geral.gain.setTargetAtTime(0, t, .15); } }
 // em que ela está pisando
-export function piso(mundo, p) { if (p.y > altura(p.x, p.z) + .12) return p.y < AGUA + 1 || Math.hypot(p.x, p.z) > 40 && Math.hypot(p.x - COGUMELOS.x, p.z - COGUMELOS.z) > 14 ? 'pedra' : 'madeira'; return Math.hypot(p.x, p.z) < 4.4 ? 'pedra' : altura(p.x, p.z) < AGUA + .35 ? 'molhado' : noCaminho(p.x, p.z) < 1.1 ? 'terra' : 'grama'; }
+export function piso(mundo, p) { if (degrau(p.x, p.z) > -1) return 'pedra'; if (p.y > altura(p.x, p.z) + .12) return p.y < AGUA + 1 || Math.hypot(p.x, p.z) > 40 && Math.hypot(p.x - COGUMELOS.x, p.z - COGUMELOS.z) > 14 ? 'pedra' : 'madeira'; return Math.hypot(p.x, p.z) < 4.4 ? 'pedra' : altura(p.x, p.z) < AGUA + .35 ? 'molhado' : noCaminho(p.x, p.z) < 1.1 ? 'terra' : 'grama'; }

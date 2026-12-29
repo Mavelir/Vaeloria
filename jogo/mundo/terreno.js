@@ -1,4 +1,5 @@
 // Forma do mundo aberto: relevo, trilhas e regiões. Tudo é função de (x, z), então o mapa pode crescer.
+import { morro } from './morro.js';
 export const LADO = 480, LIMITE = 212, AGUA = -.35;
 export const S = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const dado = semente => () => { semente = (semente + 0x6D2B79F5) | 0; let t = Math.imul(semente ^ semente >>> 15, 1 | semente); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -16,15 +17,19 @@ export const LUGARES = [
   { id: 'vale', nome: 'Vale Frio', x: 8, z: -128, r: 22, limpo: 12 },
 ];
 export const [VILA, CIRCULO, LAGO, COGUMELOS, RUINAS, VALE] = LUGARES, RAIO_LAGO = 22;
-export const CASAS = [[90, 21, 1.28, '#8f4a32', 1], [57, 20, 1, '#5f7a3c'], [123, 20, .95, '#4f6f7c'], [181, 20, 1.05, '#a06a35'], [246, 20, 1, '#5f7a3c'], [299, 20, .92, '#8f4a32'], [2, 20, 1.02, '#4f6f7c']].map(([a, d, e, telha, familia]) => ({ x: Math.cos(a * Math.PI / 180) * d, z: Math.sin(a * Math.PI / 180) * d, e, telha, familia }));
-export const TRILHAS = [[0, 0, 26, 17], [26, 17, 62, 38], [62, 38, 97, 74], [0, 0, -23, 18], [-23, 18, -50, 40], [-50, 40, -78, 68], [0, 0, -22, -16], [-22, -16, -58, -38], [-58, -38, -84, -66], [0, 0, 30, -21], [30, -21, 77, -50], [0, 0, 0, -30], [0, -30, 14, -74], [14, -74, 8, -122], ...CASAS.map(c => [0, 0, c.x * .84, c.z * .84])];
+// x, z, tamanho, formato, telhado, enfeite
+export const CASAS = [[0, 26.6, 1.2, 'familia', 'agua', '#c8742f'], [19.6, 20.6, 1, 'torre', 'musgo', '#c8742f'], [-17, 22.6, .98, 'longa', 'petroleo', '#b8564a'], [-20.8, -.6, 1, 'cogumelo', 'musgo', '#c98a35'], [-9.8, -19.4, 1, 'arvore', 'agua', '#b8564a'], [10.6, -19, 1, 'torrinha', 'petroleo', '#c8742f'], [21, 1, 1, 'sobrado', 'agua', '#c98a35']].map(([x, z, e, forma, telha, enfeite]) => ({ x, z, e, forma, telha, enfeite, familia: forma === 'familia' }));
+export const TRILHAS = [[0, 0, 26, 17], [26, 17, 62, 38], [62, 38, 97, 74], [0, 0, -23, 18], [-23, 18, -50, 40], [-50, 40, -78, 68], [0, 0, -22, -16], [-22, -16, -58, -38], [-58, -38, -84, -66], [0, 0, 30, -21], [30, -21, 77, -50], [0, 0, 0, -30], [0, -30, 14, -74], [14, -74, 8, -122], [0, 0, 2.7, 5.6], [2.7, 5.6, 2, 9], [2, 9, .6, 11.4], [.6, 11.4, -1.4, 14.6], [-1.4, 14.6, 0, 19], [0, 19, 0, 22.4], [.6, 11.8, 9, 13.6], [9, 13.6, 16.6, 18], [.2, 12.4, -4.7, 13.7], [-4.7, 13.7, -14.4, 19.6], [0, 0, -17, -.4], [0, 0, 17.2, .8], [0, 0, -6.4, -12], [-6.4, -12, -8.4, -16], [0, 0, 6.8, -12.4], [6.8, -12.4, 9, -15.6]];
 export const noCaminho = (x, z) => { let d = Math.hypot(x, z) - 6; for (const [a, b, c, e] of TRILHAS) { const u = c - a, v = e - b, t = Math.min(1, Math.max(0, ((x - a) * u + (z - b) * v) / (u * u + v * v))); d = Math.min(d, Math.hypot(x - a - u * t, z - b - v * t)); } return Math.max(0, d) + (ruido(x * .5, z * .5) - .5) * 1.2; };
 const perto = (l, x, z) => Math.hypot(x - l.x, z - l.z);
 export function altura(x, z) {
   const r = Math.hypot(x, z); let h = .3 + ruido(x * .045 + 9, z * .045 + 3) * 2 + ruido(x * .13, z * .13) * .45 + Math.max(0, ruido(x * .016 + 20, z * .016 + 5) - .38) * 17 * S(38, 80, r);
   h += (.7 + ruido(x * .1, z * .1) * .25 - h) * S(42, 27, r); h += (1.6 - h) * S(24, 13, perto(RUINAS, x, z)); h += (1.4 - h) * S(22, 12, perto(COGUMELOS, x, z)); h += (2 - h) * S(46, 30, perto(CIRCULO, x, z)); h += 11 * S(34, 7, perto(CIRCULO, x, z)); h += (.1 + ruido(x * .2, z * .2) * .5 - h) * S(34, 14, perto(VALE, x, z));
   const l = perto(LAGO, x, z); h += (1 - h) * S(RAIO_LAGO + 14, RAIO_LAGO + 3, l); h += (-2.4 - h) * S(RAIO_LAGO + 3, RAIO_LAGO - 5, l); h += (.75 - h) * S(4.6, 2.7, l);
-  return h + (r > 190 ? ((r - 190) / 10) ** 2 * 3 : 0);
+  h = morro(h, x, z); return h + (r > 190 ? ((r - 190) / 10) ** 2 * 3 : 0);
 }
 export const emCasa = (x, z, folga) => CASAS.some(c => Math.hypot(x - c.x, z - c.z) < folga);
+// lojinhas e barracas também ocupam chão
+export const FEIRA = [[12.5, 4.6, 2.5], [10.6, -3.1, 2.4], [-10, 3.7, 2.4], [-13.9, 5.9, 2.5], [17.2, 6.4, 3], [-14.4, -5.6, 2.6], [15.8, -5.6, 3.3]];
+export const ocupa = (x, z, folga) => emCasa(x, z, folga) || FEIRA.some(f => Math.hypot(x - f[0], z - f[1]) < f[2]);
 export const livre = (x, z, folga = 0) => LUGARES.every(l => Math.hypot(x - l.x, z - l.z) > l.limpo + folga);
