@@ -1,0 +1,10 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Provador do Liven</title><style>body{margin:0;background:#6d7566}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three'; import { criaLiven } from '/jogo/liven.js';
+const t0 = performance.now(), l = window.l = criaLiven(); window.ms = performance.now() - t0; const g = l.malha.geometry; window.tri = g.index.count / 3; window.vert = g.attributes.position.count;
+const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.enabled = true; document.body.append(r.domElement); const c = new T.Scene(); c.background = new T.Color('#8b927f'); c.add(new T.HemisphereLight('#e6ecff', '#8a7050', 1.7)); const d = new T.DirectionalLight('#fff0d8', 2.3); d.position.set(1.5, 3, 2.5); d.castShadow = true; d.shadow.camera.left = d.shadow.camera.bottom = -2; d.shadow.camera.right = d.shadow.camera.top = 2; d.shadow.mapSize.set(2048, 2048); d.shadow.normalBias = .01; c.add(d); const ch = new T.Mesh(new T.PlaneGeometry(9, 9).rotateX(-1.571), new T.MeshStandardMaterial({ color: '#8d8672' })); ch.receiveShadow = true; c.add(ch, l.raiz);
+const cam = new T.PerspectiveCamera(30, 1, .05, 20);
+// folha de provas: várias vistas lado a lado
+window.folha = (vs, W = 1000, H = 740, col = 4) => { r.setSize(W, H, false); r.domElement.style.width = W + 'px'; r.setScissorTest(true); const lin = Math.ceil(vs.length / col), w = W / col, h = H / lin; vs.forEach((v, i) => { for (const k in v.e || {}) l[k] = v.e[k]; for (let q = 0; q < 50; q++) l.vive(1 / 30, 0); cam.aspect = w / h; cam.updateProjectionMatrix(); const [a, y, D, m] = v.c; cam.position.set(Math.sin(a) * D, y, Math.cos(a) * D); cam.lookAt(0, m, 0); const X = i % col * w, Y = H - (Math.floor(i / col) + 1) * h; r.setViewport(X, Y, w, h); r.setScissor(X, Y, w, h); r.render(c, cam); }); }; window.pronto = 1;
+</script>

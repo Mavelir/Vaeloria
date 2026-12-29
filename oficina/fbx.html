@@ -1,0 +1,9 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Confere o FBX</title><style>body{margin:0}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three'; import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+const r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1000, 740); document.body.append(r.domElement); const c = new T.Scene(); c.background = new T.Color('#8b927f'); c.add(new T.HemisphereLight('#fff', '#987', 2.6)); const d = new T.DirectionalLight('#fff', 1.6); d.position.set(1, 2, 2); c.add(d);
+const o = await new FBXLoader().loadAsync('/Mavelir-mixamo.fbx?' + Date.now()); c.add(o); await new Promise(k => setTimeout(k, 1200)); const b = new T.Box3().setFromObject(o); r.setScissorTest(true); const cam = new T.PerspectiveCamera(30, 500 / 740, 1, 2000);
+[0, 2.6].forEach((a, i) => { cam.position.set(Math.sin(a) * 400, 95, Math.cos(a) * 400); cam.lookAt(0, 86, 0); r.setViewport(i * 500, 0, 500, 740); r.setScissor(i * 500, 0, 500, 740); r.render(c, cam); });
+let m; o.traverse(x => { if (x.isMesh) m = x; }); window.res = { min: b.min.toArray().map(v => +v.toFixed(1)), max: b.max.toArray().map(v => +v.toFixed(1)), tri: m.geometry.attributes.position.count / 3, mapa: !!m.material.map, larg: m.material.map?.image?.width, nome: m.name };
+</script>

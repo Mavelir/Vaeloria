@@ -1,0 +1,33 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Oficina</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<pre id="log"></pre>
+<script type="module">
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptSimplifier as S } from 'https://cdn.jsdelivr.net/npm/meshoptimizer@0.22.0/meshopt_simplifier.module.js';
+const log = t => { document.getElementById('log').textContent += t + '\n'; };
+window.T = T;
+window.salva = (u, b) => fetch(u, { method: 'POST', body: b });
+window.foto = async (obj, nome, vistas, L = 420, A = 700, raio = 1.05, cy = 0) => {
+  const r = window.R ??= new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(L, A, false);
+  const c = new T.Scene(); c.background = new T.Color('#c9d2d8'); c.add(new T.HemisphereLight('#fff', '#998', 2.2)); const s = new T.DirectionalLight('#fff', 2); s.position.set(1, 2, 3); c.add(s); c.add(obj);
+  const cv = document.createElement('canvas'); cv.width = L * vistas.length; cv.height = A; const x = cv.getContext('2d');
+  vistas.forEach((g, i) => { const w = raio * L / A, cam = new T.OrthographicCamera(-w, w, raio, -raio, .01, 20), a = g * Math.PI / 180; cam.position.set(Math.sin(a) * 5, cy, Math.cos(a) * 5); cam.lookAt(0, cy, 0); s.position.set(Math.sin(a) * 3 + 1, 3, Math.cos(a) * 3); r.render(c, cam); x.drawImage(r.domElement, L * i, 0); });
+  await salva('/oficina/fotos/' + nome, await new Promise(k => cv.toBlob(k, 'image/jpeg', .85)));
+};
+window.pronto = (async () => {
+  await S.ready; S.useExperimentalFeatures = true; const g = await new GLTFLoader().loadAsync('/original.glb'); let m; g.scene.traverse(o => { if (o.isMesh) m = o; });
+  const G = m.geometry, P = G.attributes.position.array, N = G.attributes.normal.array, U = G.attributes.uv.array, n = P.length / 3;
+  const at = new Float32Array(n * 5); for (let i = 0; i < n; i++) { at.set(N.subarray(i*3, i*3+3), i*5); at[i*5+3] = U[i*2]; at[i*5+4] = U[i*2+1]; }
+  const alvo = 36000 * 3; const [ix, erro] = S.simplifyWithAttributes(new Uint32Array(G.index.array), P, 3, at, 5, [.3,.3,.3,4,4], null, alvo, .05, []);
+  log('triangulos ' + G.index.count / 3 + ' -> ' + ix.length / 3 + ' erro ' + erro);
+  const mapa = new Map(), p = [], no = [], uv = [], id = []; for (const i of ix) { let k = mapa.get(i); if (k === undefined) { mapa.set(i, k = p.length / 3); p.push(P[i*3], P[i*3+1], P[i*3+2]); no.push(N[i*3], N[i*3+1], N[i*3+2]); uv.push(U[i*2], U[i*2+1]); } id.push(k); }
+  const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(p, 3)); q.setAttribute('normal', new T.Float32BufferAttribute(no, 3)); q.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); q.setIndex(id);
+  window.leve = new T.Mesh(q, m.material); window.pesado = m; log('vertices ' + p.length / 3);
+  const jpg = (im, t, qual) => { const c = document.createElement('canvas'); c.width = c.height = t; c.getContext('2d').drawImage(im, 0, 0, t, t); return new Promise(k => c.toBlob(k, 'image/jpeg', qual)); };
+  await salva('/jogo/arte/elfa-cor.jpg', await jpg(m.material.map.image, 2048, .86)); await salva('/jogo/arte/elfa-relevo.jpg', await jpg(m.material.normalMap.image, 1024, .85));
+  await salva('/oficina/leve.json', JSON.stringify({ p, no, uv, id }));
+  await foto(m, 'original.jpg', [0, 90, 180]); await foto(leve, 'leve.jpg', [0, 90, 180]);
+  log('PRONTO'); return document.getElementById('log').textContent;
+})().catch(e => { log('ERRO ' + e.stack); return String(e.stack); });
+</script>

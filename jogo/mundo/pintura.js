@@ -1,0 +1,29 @@
+// Texturas desenhadas e peças de geometria usadas no mundo todo.
+import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { sorte, ruido } from './terreno.js';
+export const tela = (w, f, rep, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const x = new T.CanvasTexture(c); x.colorSpace = T.SRGBColorSpace; x.anisotropy = 4; if (rep) { x.wrapS = x.wrapT = T.RepeatWrapping; x.repeat.set(...rep); } return x; };
+const casca = (x, t, c1, c2) => { x.fillStyle = c1; x.fillRect(0, 0, t, t); for (let i = 0; i < 260; i++) { x.strokeStyle = sorte() > .45 ? c2 : 'rgba(255,225,180,.10)'; x.lineWidth = 1 + sorte() * 4; const a = sorte() * t, b = sorte() * t, l = 20 + sorte() * 70; const p = a + sorte() * 10 - 5, q = a + sorte() * 10 - 5, r = a + sorte() * 6 - 3; for (const d of [0, -t]) { /* o risco que sai por baixo volta por cima: sem emenda */ x.beginPath(); x.moveTo(a, b + d); x.bezierCurveTo(p, b + d + l * .3, q, b + d + l * .6, r, b + d + l); x.stroke(); } } };
+export const texCasca = (c1, c2, rep) => tela(256, (x, t) => casca(x, t, c1, c2), rep);
+const folha = (x, a, b, g, w, h, cor) => { x.save(); x.translate(a, b); x.rotate(g); x.fillStyle = cor; x.beginPath(); x.moveTo(0, -h); x.bezierCurveTo(w, -h * .5, w, h * .4, 0, h); x.bezierCurveTo(-w, h * .4, -w, -h * .5, 0, -h); x.fill(); x.strokeStyle = 'rgba(255,255,200,.22)'; x.lineWidth = 1.5; x.beginPath(); x.moveTo(0, -h * .85); x.lineTo(0, h * .9); x.stroke(); x.restore(); };
+// metade esquerda: folhas; metade direita: casca. Assim a árvore inteira sai em um desenho só.
+export const texArvore = () => tela(512, x => { x.save(); x.beginPath(); x.rect(256, 0, 256, 256); x.clip(); x.translate(256, 0); casca(x, 256, '#7d5d42', 'rgba(40,24,14,.45)'); x.restore(); for (let i = 0; i < 95; i++) { const a = sorte() * 6.28, r = Math.sqrt(sorte()) * 88; folha(x, 128 + Math.cos(a) * r, 128 + Math.sin(a) * r, sorte() * 6.28, 9 + sorte() * 5, 17 + sorte() * 8, `hsl(${84 + sorte() * 26} ${42 + sorte() * 18}% ${(45 + sorte() * 30 + i * .12) * .62}%)`); } }, null, 256);
+export const texChao = () => tela(256, (x, t) => { x.fillStyle = '#c9c9c9'; x.fillRect(0, 0, t, t); for (let i = 0; i < 2600; i++) { const v = 150 + sorte() * 105 | 0; x.fillStyle = `rgba(${v},${v},${v},.35)`; x.beginPath(); x.ellipse(sorte() * t, sorte() * t, 1 + sorte() * 4, .6 + sorte() * 1.6, sorte() * 3, 0, 7); x.fill(); } }, [1, 1]);
+export const brilho = tela(128, (x, t) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.2, 'rgba(255,250,235,.6)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, t, t); });
+export const pinta = (g, f) => { const p = g.attributes.position, c = new Float32Array(p.count * 3), k = new T.Color(); for (let i = 0; i < p.count; i++) { f(k, p.getX(i), p.getY(i), p.getZ(i), i); c.set([k.r, k.g, k.b], i * 3); } g.setAttribute('color', new T.BufferAttribute(c, 3)); return g; };
+export const amassa = (g, q, e = 1.7) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + (ruido(x * e + y * 1.3 + 40, z * e - y + 17) - .5) * q; p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); return g; };
+export function copa(blocos, porBloco, tam, atlas = .5) {
+  const p = [], n = [], u = [], id = [], v = new T.Vector3(), a = new T.Vector3(), b = new T.Vector3(), q = new T.Vector3(), cy = blocos.reduce((s, k) => s + k[1], 0) / blocos.length;
+  for (const [x, y, z, r] of blocos) for (let i = 0; i < porBloco; i++) {
+    const o = Math.acos(1 - 2 * (i + .5) / porBloco), w = i * 2.39996 + x; v.set(Math.sin(o) * Math.cos(w), Math.cos(o), Math.sin(o) * Math.sin(w)); const c = v.clone().multiplyScalar(r * (.72 + sorte() * .3)).add(q.set(x, y, z));
+    a.set(sorte() - .5, sorte() - .5, sorte() - .5).cross(v).normalize(); b.crossVectors(v, a).normalize(); b.addScaledVector(v, sorte() * .8 - .4); const t = tam * (.75 + sorte() * .5), N = c.clone().sub(q.set(0, cy - 1.2, 0)).normalize().lerp(v, .45).normalize(), k = p.length / 3;
+    for (const [s, m] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(c.x + (a.x * s + b.x * m) * t, c.y + (a.y * s + b.y * m) * t, c.z + (a.z * s + b.z * m) * t); n.push(N.x, N.y, N.z); u.push((s * .46 + .5) * atlas, m * .46 + .5); } id.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(n, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setIndex(id); return g;
+}
+// junta as peças paradas de um grupo em uma malha por material (menos ordens de desenho)
+export function funde(grupo) {
+  grupo.updateMatrixWorld(true); const inv = grupo.matrixWorld.clone().invert(), por = new Map(), tira = [];
+  grupo.traverse(o => { if (!o.isMesh || Array.isArray(o.material) || o.userData.solto) return; let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(inv.clone().multiply(o.matrixWorld)); const cor = o.material.vertexColors; for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k) && !(k === 'color' && cor)) g.deleteAttribute(k); g.clearGroups(); g.morphAttributes = {}; const c = o.material.uuid + o.castShadow; (por.get(c) || por.set(c, { m: o.material, s: o.castShadow, l: [] }).get(c)).l.push(g); tira.push(o); });
+  tira.forEach(o => { o.parent.remove(o); }); for (const { m, s, l } of por.values()) { const k = new T.Mesh(mergeGeometries(l), m); k.castShadow = s; k.receiveShadow = true; grupo.add(k); } return grupo;
+}

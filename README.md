@@ -1,0 +1,35 @@
+# VAELORIA — O Véu das Origens
+
+Jogo narrativo de fantasia, em 3ª pessoa e mundo aberto, que roda direto no navegador. Todo feito por código, sem Unity e sem Blender.
+
+## Jogar neste computador
+
+É preciso ter o [Node.js](https://nodejs.org). Depois, na pasta do projeto:
+
+```
+node oficina/servidor.mjs
+```
+
+Abra http://localhost:5179/jogo/index.html
+
+## Controles
+
+| Tecla | Ação |
+|---|---|
+| W A S D | andar |
+| Shift | correr |
+| Espaço | pular |
+| Mouse | girar a câmera |
+| Scroll | aproximar e afastar |
+| E | bolsa |
+| F | interagir |
+| Q | sentar |
+| Esc | pausa |
+
+## Pastas
+
+- `jogo/`: o jogo
+- `jogo/abertura/`: a cinemática de abertura (os tempos ficam em `roteiro.js`)
+- `oficina/`: ferramentas usadas para preparar os modelos, as vozes e os testes
+- `VAELORIA-documento.md`: a história e as regras
+- `ABERTURA-plano.md`: o plano da abertura
