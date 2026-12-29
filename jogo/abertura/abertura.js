@@ -7,10 +7,12 @@ import { carregaMaos, criaMaos } from './maos.js';
 import { carregaEspirito } from './espirito.js';
 import { criaLente } from './lente.js';
 import { criaVozes, carregaFalas } from './vozes.js';
-const $ = i => document.getElementById(i), ALTURA = 1.58, PASSADA = .64, calmo = matchMedia('(prefers-reduced-motion:reduce)').matches ? .3 : 1;
+import { calmo as balanco } from '../ajustes.js';
+const $ = i => document.getElementById(i), ALTURA = 1.58, PASSADA = .64; let calmo = 1;
 let maosP; export const adianta = () => maosP ||= (carregaFalas(), Promise.all([carregaMaos(), carregaEspirito()])); // baixa as maosP enquanto a pessoa ainda está na tela inicial
 
 export async function criaAbertura(render) {
+  calmo = balanco();
   const vozes = criaVozes(), [arte, espirito] = await adianta(), floresta = await criaFloresta(render), vultos = criaVultos(floresta, espirito, render), maos = criaMaos(arte), lente = criaLente(render), cam = new T.PerspectiveCamera(56, 1, .06, 130), u = lente.u; let t = 0, pisou = 0, legenda = null, rel = 0, parou = false;
   // prepara as cores e sombras na placa de vídeo antes da primeira imagem, para não engasgar
   const some = [], corta = [], ensaio = c => c.traverse(o => { if (!o.visible) { some.push(o); o.visible = true; } if (o.frustumCulled) { corta.push(o); o.frustumCulled = false; } }); ensaio(floresta.cena); ensaio(maos.cena);
