@@ -1,5 +1,6 @@
 <!doctype html><meta charset="utf-8"><title>As camadas da tela inicial da Mavelir</title><body style="margin:0;background:#602060">
 <script type="module">
+// Depois de gravar aqui, abrir fundo-limpo.html?grava: é ele que refaz a floresta atrás do nome e do menu.
 // Separa a arte da tela inicial em camadas: a floresta sem ninguém, a Mavelir recortada e o nome. ?grava salva em jogo/arte/
 const img = async u => { const i = new Image(); i.src = u + '?' + Date.now(); await i.decode(); return i; }, tela = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; return [c, x]; };
 const S = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, diz = window.diz = {};
