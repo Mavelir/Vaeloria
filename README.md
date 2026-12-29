@@ -45,6 +45,7 @@ Correr gasta energia: acima da metade ela dispara, abaixo da metade corre mais d
 - `jogo/mapa.js`: o mapa pintado e a setinha; a pintura não é uma planta, então `PINOS` liga cada lugar e trilha do mundo ao seu ponto nela. A pintura sai de `oficina/mapa-arte.html` e a da casa, de `oficina/mapa-casa.html`
 - `jogo/ornamentos.js`: os enfeites do HUD, do mapa e das Configurações, desenhados por código
 - `jogo/inicio/`: a cinemática do anjo, guardada e fora do jogo por enquanto (só a música e os sons são usados): o anjo e o seu esqueleto (`esqueleto.js`), o cetro, o nome e a música; os tempos ficam em `roteiro.js`
+- `MAVELIR-evolucao.md`: as 3 etapas para evoluir a Mavelir, com prompts, parâmetros e critérios
 - `ARTE-DO-ANJO.md`: prompt, export, código e critérios para a versão em imagem do anjo
 - `CINEMATICA-ABERTURA-plano.md`: o plano da cinemática da tela inicial
 - `TELA-INICIAL-plano.md`: o primeiro plano, já substituído
