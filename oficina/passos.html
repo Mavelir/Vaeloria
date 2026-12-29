@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><meta charset="utf-8"><title>Oficina: passos da Mavelir</title>
+<style>body{margin:0;background:#26382f}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<body><script type="module">
+// Mostra a Mavelir com os movimentos do Mixamo, em folhas de quadros. Uso no console: folha([['sentada', 0, 240], ...])
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Elfa, alisaPescoco } from '../jogo/elfa.js';
+import { Movimentos, carregaMovimentos } from '../jogo/movimentos.js';
+const W = 1120, H = 880, r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); document.body.append(r.domElement); r.setScissorTest(true);
+const cena = new T.Scene(); cena.background = new T.Color(0x3a5146); cena.add(new T.HemisphereLight(0xffffff, 0x667766, 2.4)); const s = new T.DirectionalLight(0xfff2dd, 2.4); s.position.set(2, 4, 3); cena.add(s); cena.add(new T.GridHelper(6, 12, 0xb8d8b8, 0x6f8f7f));
+const chao = new T.Mesh(new T.PlaneGeometry(6, 6).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0x4d6a5a })); chao.position.y = -.002; cena.add(chao); const banco = new T.Mesh(new T.BoxGeometry(.6, .5, .42), new T.MeshStandardMaterial({ color: 0x8a5a34 })); banco.visible = false; cena.add(banco);
+const g = await new GLTFLoader().loadAsync('../jogo/arte/elfa.glb'), tx = await new T.TextureLoader().loadAsync('../jogo/arte/elfa-cor.jpg'); tx.colorSpace = T.SRGBColorSpace; tx.flipY = false; let m; g.scene.traverse(o => { if (o.isSkinnedMesh) m = o; }); m.material = new T.MeshStandardMaterial({ map: tx, roughness: .8 }); alisaPescoco(m);
+const elfa = window.elfa = new Elfa(m, 1.7); elfa.mov = window.mov = new Movimentos(await carregaMovimentos('../jogo/arte/movimentos.json'), elfa); cena.add(elfa.raiz); elfa.km = 1;
+const foto = (k, l, col, lin, giro, zoom = 1) => { const w = W / col, h = H / lin, cam = new T.PerspectiveCamera(30, w / h, .1, 50), d = Math.max(3.9, 3.3 * h / w) / zoom, y = zoom > 1 ? 1.35 : .85; cam.position.set(Math.sin(giro) * d, y + .35, Math.cos(giro) * d); cam.lookAt(0, y, 0); r.setViewport(k * w, H - (l + 1) * h, w, h); r.setScissor(k * w, H - (l + 1) * h, w, h); r.render(cena, cam); };
+// quadros puros de cada movimento: [nome, do quadro, até o quadro, altura do banco]
+window.folha = (L, col = 8, giro = .9, zoom = 1) => { L.forEach(([n, a, b, alt], l) => { for (let k = 0; k < col; k++) { const o = mov.passo; mov.passo = () => { const P = mov.le(n, a + (b - a) * k / (col - 1), mov.pose); if (alt) mov.assenta(P, (alt + .1) / elfa.escala); return P; }; elfa.km = 1; elfa.anima(1 / 60, { vel: 0, giro: 0 }); elfa.raiz.updateMatrixWorld(true); mov.passo = o; banco.visible = !!alt; if (alt) { banco.scale.y = alt / .5; banco.position.set(0, alt / 2, -.1); } foto(k, l, col, L.length, giro, zoom); } }); return 'ok'; };
+// uma cena inteira, passo a passo: roteiro(t) devolve o pedido; cada quadro sai a cada `cada` segundos
+window.cenaToda = (roteiro, cada, col = 8, lin = 4, giro = 1.2) => { mov.zera(); elfa.km = 1; elfa.vel = 0; let t = 0, v = 0; const est = []; for (let i = 0; i < col * lin; i++) { for (let f = 0; f < cada * 60; f++) { const e = roteiro(t); const alvo = e.quer ? Math.min(e.max, mov.limite) : mov.desliza || 0; v += (alvo - v) * (1 - Math.exp(-11 / 60)); elfa.anima(1 / 60, { ...e, vel: v, giro: 0 }); t += 1 / 60; } banco.visible = false; elfa.raiz.updateMatrixWorld(true); foto(i % col, i / col | 0, col, lin, giro); est.push(mov.est + ' ' + v.toFixed(1)); } return est; };
+window.T = T; window.pronto = true;
+</script></html>

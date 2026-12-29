@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><meta charset="utf-8"><title>Oficina: movimentos do Mixamo</title>
+<style>body{margin:0;background:#20302a;color:#eee;font:13px sans-serif}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<body><script type="module">
+import * as T from 'three';
+import { FBXLoader } from 'three/addons/loaders/FBXLoader.js';
+import { OSSOS, NOMES as NOSSOS, MAVELIR, criaOssos } from '../jogo/elfa.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const NOMES = ['para', 'anda', 'ocioso1', 'ocioso2', 'ocioso3', 'levanta', 'comeca', 'sentada', 'corre', 'dispara'];
+const W = 1120, H = 880, r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); document.body.append(r.domElement);
+const cena = new T.Scene(); cena.background = new T.Color(0x20302a); cena.add(new T.HemisphereLight(0xffffff, 0x556655, 2.6)); const s = new T.DirectionalLight(0xffffff, 2); s.position.set(200, 400, 300); cena.add(s);
+const chao = new T.GridHelper(600, 12, 0x88aa88, 0x446655); cena.add(chao);
+const F = window.F = {};
+window.carrega = async n => { if (F[n]) return F[n]; const g = await new FBXLoader().loadAsync('mixamo/' + n + '.fbx'); let malha; g.traverse(o => { if (o.isSkinnedMesh) malha = o; o.frustumCulled = false; }); const m = new T.AnimationMixer(g), c = g.animations.reduce((a, b) => b.duration > a.duration ? b : a); m.clipAction(c).play(); return F[n] = { g, malha, m, c }; };
+window.poe = (f, t) => { f.m.setTime(Math.min(t, f.c.duration - 1e-4)); f.g.updateMatrixWorld(true); };
+// folha de poses: uma linha por movimento
+window.folha = async (nomes, col = 8, giro = .9) => { const w = W / col, h = H / nomes.length; r.setScissorTest(true); r.autoClear = true;
+  for (let i = 0; i < nomes.length; i++) { const f = await carrega(nomes[i]); cena.add(f.g); for (let k = 0; k < col; k++) { poe(f, f.c.duration * k / (col - 1)); const q = new T.Vector3(); f.g.traverse(o => { if (/Hips$/.test(o.name)) o.getWorldPosition(q); }); const cam = new T.PerspectiveCamera(30, w / h, 1, 5000); const d = Math.max(400, 330 * h / w); cam.position.set(q.x + Math.sin(giro) * d, 120, q.z + Math.cos(giro) * d); cam.lookAt(q.x, 85, q.z); r.setViewport(k * w, H - (i + 1) * h, w, h); r.setScissor(k * w, H - (i + 1) * h, w, h); r.render(cena, cam); } cena.remove(f.g); } return 'ok'; };
+
+// ---------- conversão para o esqueleto da Mavelir ----------
+const MAPA = { quadril: 'Hips', coluna: 'Spine1', peito: 'Spine2', pescoco: 'Neck', cabeca: 'Head', bracoE: 'LeftArm', antebracoE: 'LeftForeArm', maoE: 'LeftHand', bracoD: 'RightArm', antebracoD: 'RightForeArm', maoD: 'RightHand', coxaE: 'LeftUpLeg', canelaE: 'LeftLeg', peE: 'LeftFoot', coxaD: 'RightUpLeg', canelaD: 'RightLeg', peD: 'RightFoot' };
+const LISTA = NOSSOS.filter(n => n !== 'cabelo'), FPS = 30, V = (...a) => new T.Vector3(...a), Qn = () => new T.Quaternion(), sobe = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const LACO = ['anda', 'corre', 'dispara'], ocio = n => n.startsWith('ocioso');
+async function solas() { // os cantos da sola de cada pé, tirados do próprio modelo
+  const g = await new GLTFLoader().loadAsync('../jogo/arte/elfa.glb'); let m; g.scene.traverse(o => { if (o.isSkinnedMesh) m = o; }); const P = m.geometry.attributes.position, out = {};
+  for (const [L, s] of [['E', 1], ['D', -1]]) { const p = OSSOS['pe' + L]; let a = [], z0 = 9, z1 = -9, y0 = 9; for (let i = 0; i < P.count; i++) if (P.getY(i) < -.925 && P.getX(i) * s > 0) { z0 = Math.min(z0, P.getZ(i)); z1 = Math.max(z1, P.getZ(i)); y0 = Math.min(y0, P.getY(i)); } out[L] = [V(0, y0 - p[2], z0 + .02 - p[3]), V(0, y0 - p[2], (z0 + z1) / 2 - p[3]), V(0, y0 - p[2], z1 - .035 - p[3])]; out['z' + L] = [z0, z1, y0]; }
+  return out;
+}
+window.converte = async () => {
+  const S = await solas(), nossos = criaOssos(), nq = nossos.quadril, saida = { fps: FPS, ossos: LISTA, clipes: {} }, partes = []; let pos = 0; const guarda = {};
+  const dir = n => { const f = { braco: 'antebraco', antebraco: 'mao', coxa: 'canela', canela: 'pe' }[n.slice(0, -1)]; if (!f) return null; const a = OSSOS[n], b = OSSOS[f + n.slice(-1)]; return V(b[1] - a[1], b[2] - a[2], b[3] - a[3]).normalize(); };
+  for (const nome of NOMES) {
+    const f = await carrega(nome), B = {}, esq = f.malha.skeleton; esq.bones.forEach((b, i) => B[b.name.replace(/^mixamorig:?/, '')] = { b, bind: esq.boneInverses[i].clone().invert() });
+    const bp = n => V().setFromMatrixPosition(B[n].bind), inv = {}, A = {};
+    for (const n of LISTA) { const m = MAPA[n]; inv[n] = Qn().setFromRotationMatrix(B[m].bind).normalize().invert(); const d = dir(n); A[n] = Qn(); if (d) { const fi = { Arm: 'ForeArm', ForeArm: 'Hand', UpLeg: 'Leg', Leg: 'Foot' }[m.replace(/^(Left|Right)/, '')], lado = m.match(/^(Left|Right)/)[0]; A[n].setFromUnitVectors(d, bp(lado + fi).sub(bp(m)).normalize()); } }
+    A.maoE.copy(A.antebracoE); A.maoD.copy(A.antebracoD);
+    const N = Math.max(2, Math.round(f.c.duration * FPS)) + (LACO.includes(nome) ? 0 : 1), esc = MAVELIR.soma / bp('Hips').y, F2 = [];
+    const solaM = ['Left', 'Right'].map(l => { const t = bp(l + 'ToeBase'), p = bp(l + 'Foot'); return [[l + 'Foot', V(p.x, 0, p.z - 5)], [l + 'ToeBase', V(t.x, 0, t.z)], [l + 'ToeBase', V(t.x, 0, t.z + 7)]].map(([o, q]) => [o, q.applyMatrix4(B[o].bind.clone().invert())]); });
+    for (let i = 0; i < N; i++) {
+      poe(f, f.c.duration * i / (LACO.includes(nome) ? N : N - 1)); const W = {}, L = [];
+      for (const n of LISTA) W[n] = B[MAPA[n]].b.getWorldQuaternion(Qn()).multiply(inv[n]).multiply(A[n]);
+      for (const n of LISTA) { const pai = OSSOS[n][0]; L.push(pai ? W[pai].clone().invert().multiply(W[n]) : W[n].clone()); nossos[n].quaternion.copy(L.at(-1)); }
+      nq.position.set(0, 0, 0); nq.updateMatrixWorld(true);
+      const hm = Math.min(...solaM.flat().map(([o, q]) => q.clone().applyMatrix4(B[o].b.matrixWorld).y)), hn = Math.min(...['E', 'D'].flatMap(k => S[k].map(q => q.clone().applyMatrix4(nossos['pe' + k].matrixWorld).y))), h = B.Hips.b.getWorldPosition(V());
+      // altura do quadril: o pé mais baixo fica na mesma altura que no original; quase no chão, quem manda é o quadril
+      const pelosPes = -hn + Math.max(0, hm) * esc, peloQuadril = Math.max(.15, h.y * esc), k = nome === 'levanta' ? sobe(30, 62, h.y) : 1;
+      F2.push({ q: L, x: h.x * esc, y: peloQuadril + (pelosPes - peloQuadril) * k, z: h.z * esc, pe: nossos.peE.getWorldPosition(V()).z - nossos.peD.getWorldPosition(V()).z, hm: hm * esc });
+    }
+    const c = { n: N, laco: LACO.includes(nome) || nome === 'sentada' || ocio(nome) };
+    if (LACO.includes(nome)) { const antes = V(), fim = V(); poe(f, 0); B.Hips.b.getWorldPosition(antes); f.m.setTime(f.c.duration - 1e-4); f.g.updateMatrixWorld(true); B.Hips.b.getWorldPosition(fim); const dz = (fim.z - antes.z) * esc, dx = (fim.x - antes.x) * esc; c.vel = dz / f.c.duration; c.dura = f.c.duration; F2.forEach((q, i) => { q.z -= dz * i / N; q.x -= dx * i / N; }); let m = 0; F2.forEach((q, i) => { if (q.pe > F2[m].pe) m = i; }); F2.push(...F2.splice(0, m)); }
+    else if (nome === 'comeca' || nome === 'para') { c.vel = F2.map((q, i) => +(((F2[Math.min(N - 1, i + 2)].z - F2[Math.max(0, i - 2)].z) / (Math.min(N - 1, i + 2) - Math.max(0, i - 2))) * FPS).toFixed(3)); F2.forEach(q => q.z = 0); }
+    const mx = nome === 'levanta' ? F2.at(-1) : LACO.includes(nome) ? { x: F2.reduce((a, q) => a + q.x, 0) / N, z: F2.reduce((a, q) => a + q.z, 0) / N } : { x: F2[0].x, z: F2[0].z }, X = mx.x, Z = mx.z; F2.forEach(q => { q.x -= X; q.z -= Z; });
+    if (!['levanta', 'sentada'].includes(nome)) { const y = F2.map(q => q.y); F2.forEach((q, i) => { const g = k => y[c.laco ? (k + N) % N : Math.min(N - 1, Math.max(0, k))]; q.y = (g(i - 1) + 2 * g(i) + g(i + 1)) / 4; }); }
+    guarda[nome] = F2; saida.clipes[nome] = c;
+  }
+  // em que ponto do passo está cada quadro de "começar" e "parar"
+  const pernas = LISTA.map((n, i) => /coxa|canela/.test(n) ? i : -1).filter(i => i >= 0), espelho = q => { const o = LISTA.map((n, i) => { const m = n.replace(/[ED]$/, x => x === 'E' ? 'D' : 'E'), w = q[LISTA.indexOf(m)]; return new T.Quaternion(w.x, -w.y, -w.z, w.w); }); return o; };
+  const perto = q => { let m = 9, r = 0; guarda.anda.forEach((a, i) => { const d = pernas.reduce((s, k) => s + a.q[k].angleTo(q[k]), 0); if (d < m) { m = d; r = i; } }); return [r / guarda.anda.length, m]; };
+  for (const n of ['comeca', 'para']) { const l = guarda[n].map(q => perto(q.q)), e = guarda[n].map(q => perto(espelho(q.q))); saida.clipes[n].fase = l.map(x => +x[0].toFixed(3)); saida.clipes[n].erro = l.map(x => +x[1].toFixed(2)); saida.clipes[n].faseE = e.map(x => +x[0].toFixed(3)); }
+  for (const nome of NOMES) { const F2 = guarda[nome], a = new Int16Array(F2.length * (LISTA.length * 4 + 3)); let k = 0, ant = null; for (const q of F2) { q.q.forEach((r, i) => { if (ant && ant[i].dot(r) < 0) r.set(-r.x, -r.y, -r.z, -r.w); for (const v of [r.x, r.y, r.z, r.w]) a[k++] = Math.round(v * 32767); }); ant = q.q; for (const v of [q.x, q.y, q.z]) a[k++] = Math.round(v * 16000); } saida.clipes[nome].ini = pos; pos += a.length; partes.push(a); }
+  const tudo = new Int16Array(pos); let o = 0; for (const a of partes) { tudo.set(a, o); o += a.length; } const by = new Uint8Array(tudo.buffer); let s = ''; for (let i = 0; i < by.length; i += 8192) s += String.fromCharCode(...by.subarray(i, i + 8192)); saida.dados = btoa(s);
+  const txt = JSON.stringify(saida); await fetch('../jogo/arte/movimentos.json', { method: 'POST', body: txt });
+  window.G = guarda; return { kb: txt.length / 1024 | 0, solas: [S.zE, S.zD], clipes: Object.fromEntries(Object.entries(saida.clipes).map(([n, c]) => [n, { n: c.n, vel: Array.isArray(c.vel) ? c.vel.filter((_, i) => i % 6 === 0) : c.vel, y: guarda[n].filter((_, i) => i % Math.ceil(c.n / 8) === 0).map(q => +q.y.toFixed(3)), fase: c.fase?.filter((_, i) => i % 5 === 0), erro: c.erro?.filter((_, i) => i % 5 === 0), pulo: +Math.max(...guarda[n].map(q => q.hm)).toFixed(3) }])) };
+};
+
+window.T = T; window.NOMES = NOMES; window.pronto = true;
+</script></html>

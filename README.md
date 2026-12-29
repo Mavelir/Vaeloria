@@ -28,7 +28,10 @@ Abra http://localhost:5179/jogo/index.html
 | E | bolsa |
 | F | interagir |
 | Q | sentar |
+| T | tela cheia |
 | Esc | pausa |
+
+Correr gasta energia: acima da metade ela dispara, abaixo da metade corre mais devagar e, quando acaba, só anda até se recuperar. Sentar recupera mais depressa.
 
 ## Pastas
 

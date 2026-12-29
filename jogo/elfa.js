@@ -24,6 +24,7 @@ export function criaOssos(mapa = OSSOS) {
 }
 
 const mistura = (a, b, t) => a + (b - a) * t, trava = (v, a, b) => Math.min(b, Math.max(a, v));
+const qAlvo = new T.Vector3();
 const POSES = () => Object.fromEntries(NOMES.map(n => [n, [0, 0, 0]]));
 
 export class Elfa {
@@ -32,17 +33,17 @@ export class Elfa {
     this.malha = malha; this.ossos = Object.fromEntries(malha.skeleton.bones.map(b => [b.name, b]));
     this.raiz = new T.Group(); this.raiz.add(malha); this.escala = altura / corpo.total; malha.scale.setScalar(this.escala);
     this.base = this.ossos.quadril.position.clone(); this.fase = 0; this.vel = 0; this.ar = 0; this.magia = 0; this.festa = 0; this.t = 0; this.sento = 0; this.assento = 0;
-    this.pose = POSES(); this.mola = { x: 0, z: 0, vx: 0, vz: 0 }; this.giroAntes = 0; this.passo = null;
+    this.pose = POSES(); this.mola = { x: 0, z: 0, vx: 0, vz: 0 }; this.giroAntes = 0; this.passo = null; this.mov = null; this.km = 0;
     malha.position.y = -corpo.pe * this.escala; malha.frustumCulled = false; malha.castShadow = true;
   }
-  // e: { vel (m/s), noAr, vy, giro (rad), senta (altura do assento em m; 0 = chão; undefined = em pé) }
+  // e: { quer, corre, calma e semClipe valem para os movimentos do Mixamo; vel (m/s), noAr, vy, giro (rad), senta (altura do assento em m; 0 = chão; undefined = em pé) }
   anima(dt, e) {
     this.t += dt; const C = this.corpo, t = this.t, s = (a, b, k) => mistura(a, b, 1 - Math.exp(-dt * k));
     this.vel = s(this.vel, e.vel, 10); this.ar = s(this.ar, e.noAr ? 1 : 0, 14);
     this.magia = Math.max(0, this.magia - dt); this.festa = Math.max(0, this.festa - dt);
     const v = this.vel, anda = trava(v / 1.6, 0, 1), corre = trava((v - 2.8) / 2.6, 0, 1), antes = this.fase;
     this.fase += dt * mistura(v * 3.1, v * 2.15, corre) * C.ritmo;
-    if (!e.noAr && v > .5 && Math.floor(antes / Math.PI) !== Math.floor(this.fase / Math.PI)) this.passo?.(corre);
+    const clipe = this.mov && !e.semClipe && e.sento === undefined; if (!clipe && !e.noAr && v > .5 && Math.floor(antes / Math.PI) !== Math.floor(this.fase / Math.PI)) this.passo?.(corre);
     const f = this.fase, A = anda * mistura(.48, .82, corre) * (1 - this.ar), P = POSES(), resp = Math.sin(t * 1.9);
     for (const [L, m, d] of [['E', 1, 0], ['D', -1, Math.PI]]) {
       const q = Math.sin(f + d), c = Math.cos(f + d), dobra = Math.max(0, c);
@@ -63,8 +64,8 @@ export class Elfa {
       for (const n in J) P[n] = P[n].map((x, i) => mistura(x, J[n][i], a));
     }
     const jeito = (alvo, k) => { for (const n in alvo) P[n] = P[n].map((x, i) => mistura(x, alvo[n][i], k)); };
-    if (this.magia > 0) { const k = Math.sin(trava(1 - this.magia / .55, 0, 1) * Math.PI) ** .6; jeito({ bracoE: [-1.35, 0, .35], bracoD: [-1.35, 0, -.35], antebracoE: [-.25, 0, 0], antebracoD: [-.25, 0, 0], coluna: [.12, 0, 0], cabeca: [-.12, 0, 0] }, k); }
-    if (this.festa > 0) { const k = trava(this.festa * 3, 0, 1) * trava((1.7 - this.festa) * 5, 0, 1), b = Math.sin(t * 13) * .1; jeito({ bracoE: [0, 0, 1.75 + b], bracoD: [0, 0, -1.75 - b], antebracoE: [-.1, 0, .3], antebracoD: [-.1, 0, -.3], coluna: [-.08, 0, 0], cabeca: [-.22, 0, 0] }, k); }
+    let codigo = this.ar; if (this.magia > 0) { const k = Math.sin(trava(1 - this.magia / .55, 0, 1) * Math.PI) ** .6; codigo = Math.max(codigo, k); jeito({ bracoE: [-1.35, 0, .35], bracoD: [-1.35, 0, -.35], antebracoE: [-.25, 0, 0], antebracoD: [-.25, 0, 0], coluna: [.12, 0, 0], cabeca: [-.12, 0, 0] }, k); }
+    if (this.festa > 0) { const k = trava(this.festa * 3, 0, 1) * trava((1.7 - this.festa) * 5, 0, 1); codigo = Math.max(codigo, k); const b = Math.sin(t * 13) * .1; jeito({ bracoE: [0, 0, 1.75 + b], bracoD: [0, 0, -1.75 - b], antebracoE: [-.1, 0, .3], antebracoD: [-.1, 0, -.3], coluna: [-.08, 0, 0], cabeca: [-.22, 0, 0] }, k); }
     // sentada: num banco o joelho dobra conforme a altura; no chão as pernas ficam esticadas para a frente
     const sentando = e.senta !== undefined; if (sentando) this.assento = e.senta; this.sento = e.sento ?? s(this.sento, sentando ? 1 : 0, 7); const quadrilAlto = (this.assento + (this.assento > .2 ? .1 : .135) * (C.folga || 1)) / this.escala;
     if (this.sento > .005) { const k = this.sento, calmo = Math.sin(t * .8) * .03;
@@ -80,6 +81,10 @@ export class Elfa {
     const alt = L => { const a = P['coxa' + L][0], b = a + P['canela' + L][0]; return -C.quadril - C.coxa * Math.cos(a) - C.canela * Math.cos(b) - C.sola * Math.cos(trava(b + P['pe' + L][0], -.5, .5)); };
     const sobra = -C.soma - Math.min(alt('E'), alt('D')), voo = corre * anda * Math.abs(Math.cos(f)) * .05;
     this.ossos.quadril.position.set(this.base.x, this.base.y + mistura((sobra + voo) * (1 - this.ar), quadrilAlto + C.pe + C.quadril - this.base.y, this.sento), this.base.z);
+    // por cima, os movimentos do Mixamo; pulo, magia e festa continuam feitos por código
+    if (!clipe) { this.km = 0; if (this.mov && e.semClipe) this.mov.zera(); return; }
+    this.km = Math.min(1, this.km + dt / .6); const M2 = this.mov.passo(dt, { ...e, vel: v }), k = this.km * this.km * (3 - 2 * this.km) * (1 - codigo), Qd = this.ossos.quadril; if (k <= 0) return;
+    this.mov.j.ossos.forEach((n, i) => this.ossos[n].quaternion.slerp(M2.q[i], k)); Qd.position.lerp(qAlvo.set(this.base.x + M2.p.x, M2.p.y + C.pe, this.base.z + M2.p.z), k);
   }
 }
 
