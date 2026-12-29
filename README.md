@@ -40,7 +40,8 @@ Correr gasta energia: acima da metade ela dispara, abaixo da metade corre mais d
 - `oficina/`: ferramentas usadas para preparar os modelos, as vozes e os testes
 - `VAELORIA-documento.md`: a história e as regras
 - `ABERTURA-plano.md`: o plano da abertura na floresta
-- `jogo/inicio/`: a tela inicial: o anjo e o seu esqueleto (`esqueleto.js`), o cetro, o nome e a música; os tempos ficam em `roteiro.js`
+- `jogo/tela/`: a tela inicial: a Mavelir na floresta (`tela.js`), as reações dela a cada opção do menu (`reacoes.js`) e os desenhos feitos por código (`desenhos.js`); as camadas da imagem saem de `oficina/tela-nova.html`
+- `jogo/inicio/`: a cinemática do anjo, guardada e fora do jogo por enquanto (só a música e os sons são usados): o anjo e o seu esqueleto (`esqueleto.js`), o cetro, o nome e a música; os tempos ficam em `roteiro.js`
 - `ARTE-DO-ANJO.md`: prompt, export, código e critérios para a versão em imagem do anjo
 - `CINEMATICA-ABERTURA-plano.md`: o plano da cinemática da tela inicial
 - `TELA-INICIAL-plano.md`: o primeiro plano, já substituído

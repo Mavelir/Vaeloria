@@ -20,7 +20,7 @@ export const TRILHAS = {
   tronco: [[26.6, .07], [27.24, .10], [27.42, -.10], [27.72, .06], [28.3, -.14], [30.4, -.12], [32.4, -.06], [34.8, -.10], [36.8, 0]], cabeca: [[26.6, .40], [27.25, .34], [27.44, -.12], [27.72, .08], [28.2, -.20], [30.4, -.17], [32.2, -.06], [34.8, -.16], [37.2, 0]],
   boca: [[27.45, 0], [27.8, 1], [30, .85], [31.2, 0]], contrai: [[27.28, 0], [27.42, .7], [28.1, .15], [30.4, .3], [33, 0]], olho: [[27.4, 0], [27.7, 1.8], [31, .8], [35, 1.8], [39, 1]],
   lanca: [[27.28, 0], [27.45, 1.1], [27.9, .6], [28.5, 1], [30.6, .85], [32.8, .25], [34.8, .75], [37, 0]], // os braços jogados pela dor
-  forca: [[0, .30], [22, .34], [26.2, .14], [27.3, 0], [27.75, .1], [28.2, 1], [30.8, 1], [32.6, .6], [34.4, .75], [35.6, .85], [37.4, .5], [40, .30], [46, .26]], abre: [[0, .26], [26.2, .16], [27.28, .05], [27.52, 1.15], [28.0, 1.0], [28.8, .75], [31, .7], [33, .5], [35, 1], [36.4, .95], [39.5, .30], [46, .24]], // as asas: força da batida e quanto ficam abertas
+  forca: [[0, .42], [22, .50], [26.2, .2], [27.3, 0], [27.6, .1], [28.0, 1.12], [30.8, 1.12], [32.6, .85], [34.4, .95], [35.6, 1.05], [37.4, .7], [40, .30], [46, .26]], abre: [[0, .26], [26.2, .16], [27.28, .05], [27.52, 1.15], [28.0, 1.0], [28.8, .75], [31, .7], [33, .5], [35, 1], [36.4, .95], [39.5, .30], [46, .24]], // as asas: força da batida e quanto ficam abertas
   quebrada: [[27.4, 0], [27.9, 1.4], [30.5, .8], [34, .4], [37, 1]],
   alt: [[9, .72], [27.28, .62], [27.5, .52], [30, .80], [34.9, 1.05], [37.2, 0]], braco: [[27.35, 0], [27.7, .42], [30.2, .30], [33, .12], [35.2, .15], [36.8, 1]],
 };
@@ -33,6 +33,12 @@ export const CAMERA = [
 export const EMPE = { 41: [[-.5, 2.7, 9.6], [-.25, 3.2, 0], 48], 46: [[-.5, 2.9, 9], [-.35, 2.95, 0], 45] }; // janela em pé
 export const SONS = [[1.2, 'sopro'], [5.4, 'vidro'], [10.6, 'madeira'], [13.2, 'pedra'], [17.2, 'arma'], [22, 'avanca'], [26.2, 'pausa'], [IMPACTO - .02, 'golpe'], [IMPACTO + .12, 'grito'], [31, 'energia'], [ONDA, 'onda'], [36.7, 'segura'], [NOME, 'tema']];
 
+// o relógio: a cinemática é escrita com calma e passa depressa. [segundo na tela, tempo do roteiro]; para acelerar ou frear um trecho, mexe-se só aqui
+const RITMO = [[0, 1.2], [.9, 4.6], [2.3, 10.4], [3.7, 14.8], [4.7, 18], [6.1, 22.4], [7.5, 26.2], [7.95, 27.2], [8.05, 27.3], [8.75, 28.1], [10.1, 30], [11.6, 32.6], [13.1, 35], [13.45, 35.4], [14.5, 37.1], [15.6, 39], [17.1, 41.6], [19.6, 46]], NR = RITMO.length - 1, IR = RITMO.map((p, i) => { const q = k => (RITMO[k + 1][1] - RITMO[k][1]) / (RITMO[k + 1][0] - RITMO[k][0]); if (!i) return q(0); if (i === NR) return 1; const a = q(i - 1), b = q(i); return 2 * a * b / (a + b); });
+export const DURA = RITMO[NR][0]; // quantos segundos a abertura leva na tela
+export const roteiro = r => { if (r >= DURA) return FIM + r - DURA; if (r <= 0) return RITMO[0][1]; let i = 0; while (r >= RITMO[i + 1][0]) i++; const [a, x] = RITMO[i], [b, y] = RITMO[i + 1], h = b - a, u = (r - a) / h, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * x + (u3 - 2 * u2 + u) * h * IR[i] + (3 * u2 - 2 * u3) * y + (u3 - u2) * h * IR[i + 1]; };
+export const relogio = t => { if (t >= FIM) return DURA + t - FIM; let a = 0, b = DURA; for (let i = 0; i < 26; i++) { const m = (a + b) / 2; roteiro(m) < t ? a = m : b = m; } return (a + b) / 2; };
+const PR = []; for (let i = 0; i <= FIM * 10; i++) { const r = relogio(i / 10); PR.push(Math.max(.6, (roteiro(r + .02) - roteiro(Math.max(0, r - .02))) / (Math.min(r, .02) + .02))); } const pressa = t => t >= FIM ? 1 : PR[Math.max(0, t * 10) | 0]; // quantas vezes o roteiro corre mais que o relógio
 const suave = k => k * k * (3 - 2 * k);
 export const valor = (n, t) => { const L = TRILHAS[n]; if (t <= L[0][0]) return L[0][1]; for (let i = 1; i < L.length; i++) if (t < L[i][0]) { const [a, x] = L[i - 1], [b, y] = L[i]; return x + (y - x) * suave((t - a) / (b - a)); } return L[L.length - 1][1]; };
 // passa pelos pontos sem parar em nenhum
@@ -44,7 +50,7 @@ export function camera(t, emPe, out) {
   return out;
 }
 // o coração: um relógio só para a luz, o som e o cetro. Batida dupla, de 26 para 44 por minuto; no menu, 28
-const H = 1 / 60, F = [0], bpm = t => t < 17 ? 24 : t < 26 ? 24 + 32 * (t - 17) / 9 : t < 27.3 ? 30 : t < 35 ? 96 + 60 * (t - 27.3) / 7.7 : t < 40 ? 60 - 32 * (t - 35) / 5 : 28; for (let i = 1; i <= FIM / H + 2; i++) F.push(F[i - 1] + bpm(i * H) / 60 * H);
+const H = 1 / 60, F = [0], bpmR = t => t < 17 ? 48 : t < 26 ? 60 + 50 * (t - 17) / 9 : t < 27.3 ? 40 : t < 35 ? 112 + 50 * (t - 27.3) / 7.7 : t < 40 ? 72 - 44 * (t - 35) / 5 : 28, bpm = t => bpmR(t) / pressa(t); for (let i = 1; i <= FIM / H + 2; i++) F.push(F[i - 1] + bpm(i * H) / 60 * H);
 const ajuste = 1 - F[Math.round(ONDA / H)] % 1; // a onda cai exatamente numa batida
 export const fase = t => ajuste + (t >= FIM ? F[Math.round(FIM / H)] + (t - FIM) * 28 / 60 : F[Math.max(0, t / H) | 0] + (t / H % 1) * (bpm(t) / 60 * H));
 export const pulso = t => { const f = ((fase(t) % 1) + 1) % 1, b = (x, q) => x < 0 ? 0 : Math.min(1, x / .035) * Math.exp(-Math.max(0, x - .035) * q); return .16 + .84 * Math.min(1, b(f, 9) + .62 * b(f - .24, 7)); };
@@ -59,7 +65,7 @@ export function cetro(t) {
   let f = 31 - 30.35 * k ** 1.35; if (t > 26.2) f += Math.exp(-(t - 26.2) * 4) * Math.sin((t - 26.2) * 22) * .04 + .30 * vai(26.55, 27.2, t); if (t > 27.2) { const g = Math.min(1, (t - 27.2) / .17); f = .95 - 2.45 * g * g * (1.6 - .6 * g); if (t > 27.37) f += Math.exp(-(t - 27.37) * 7) * Math.sin((t - 27.37) * 60) * .07; } if (t > 34.98) f -= 4.9 * vai(34.98, 35.4, t); c.falta = f; return c;
 }
 // as asas: batem como quem tenta voar. O ombro puxa, o meio e as pontas vêm atrasados; a quebrada só consegue uma parte
-const HZ = [[0, .36], [22, .40], [26.2, .34], [27.3, .2], [28, 1.35], [30.6, 1.25], [32.8, .8], [35, .85], [37.2, .5], [40, .33], [46, .30]], hz = t => { for (let i = 1; i < HZ.length; i++) if (t < HZ[i][0]) { const [a, x] = HZ[i - 1], [b, y] = HZ[i]; return x + (y - x) * (t - a) / (b - a); } return .30; }, W = [0]; for (let i = 1; i <= FIM / H + 2; i++) W.push(W[i - 1] + hz(i * H) * H);
+const HZ = [[0, .75], [22, .9], [26.2, .6], [27.3, .4], [28, 1.55], [30.6, 1.6], [32.8, 1.25], [35, 1.2], [37.2, .8], [40, .5], [46, .30]], hz = t => hzR(t) / pressa(t), hzR = t => { for (let i = 1; i < HZ.length; i++) if (t < HZ[i][0]) { const [a, x] = HZ[i - 1], [b, y] = HZ[i]; return x + (y - x) * (t - a) / (b - a); } return .30; }, W = [0]; for (let i = 1; i <= FIM / H + 2; i++) W.push(W[i - 1] + hz(i * H) * H);
 const volta = t => 6.28318 * (t >= FIM ? W[Math.round(FIM / H)] + (t - FIM) * .30 : W[Math.max(0, t / H) | 0] + (t / H % 1) * hz(t) * H), onda = f => Math.sin(f + .38 * Math.sin(f + 1.2)); // desce mais depressa do que sobe
 export function asas(t) { const f = volta(t), a = valor('forca', t), o = valor('abre', t), d = Math.max(0, t - IMPACTO), dor = d ? Math.min(1, d * 6) * Math.exp(-Math.max(0, d - 3) * .9) : 0, tr = dor * (Math.sin(t * 37) * .018 + Math.sin(t * 23) * .022), g = f - .35;
   return { boa: [o * .30 + a * .30 * onda(f), o * .42 + a * .46 * onda(f - .55), o * .46 + a * .62 * onda(f - 1.25), a * .34 * Math.cos(f)],

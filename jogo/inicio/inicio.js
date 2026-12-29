@@ -1,6 +1,6 @@
 // Quem dirige a tela inicial: lê o roteiro, move tudo no tempo certo e entrega o menu sem trocar de cena.
 import * as T from 'three';
-import { valor, camera, pulso, fase, batidas, corpo, cetro, FIM, CURTA, ONDA, IMPACTO, NOME, SONS, COR } from './roteiro.js';
+import { valor, roteiro, relogio, camera, pulso, fase, batidas, corpo, cetro, FIM, CURTA, ONDA, IMPACTO, NOME, SONS, COR } from './roteiro.js';
 import { criaCenario } from './cenario.js';
 import { criaAnjo } from './anjo.js';
 import { criaMagia } from './magia.js';
@@ -45,13 +45,13 @@ export async function criaInicio(render, { aoMenu }) {
     // um quadro; devolve nada: a troca de estado avisa por aoMenu
     passo(dt) {
       escuro += trava(alvoEscuro - escuro, -dt * 1.6, dt * 1.6); apaga += trava(alvoApaga - apaga, -dt * .7, dt * .7);
-      if (estado === 'toca' || estado === 'menu' || estado === 'adeus') { const a = t; t += dt * (t < FIM ? veloz : 1); if (trilha) { for (const [q, n] of SONS) if (a < q && t >= q) trilha.toca(n); for (let i = 0; i < N; i++) if (a < acende[i] && t >= acende[i]) trilha.toca('ornamento', i); const f0 = fase(a) % 1, f1 = fase(t) % 1; if (f1 < f0) trilha.toca('coracao', valor('joia', t) * (1 - apaga), 1); else if (f0 < .24 && f1 >= .24) trilha.toca('coracao', valor('joia', t) * (1 - apaga), .6); trilha.ambiente(t, 1 - apaga); }
+      if (estado === 'toca' || estado === 'menu' || estado === 'adeus') { const a = t; t = t < FIM ? roteiro(relogio(t) + dt * veloz) : t + dt; if (trilha) { for (const [q, n] of SONS) if (a < q && t >= q) trilha.toca(n); for (let i = 0; i < N; i++) if (a < acende[i] && t >= acende[i]) trilha.toca('ornamento', i); const f0 = fase(a) % 1, f1 = fase(t) % 1; if (f1 < f0) trilha.toca('coracao', valor('joia', t) * (1 - apaga), 1); else if (f0 < .24 && f1 >= .24) trilha.toca('coracao', valor('joia', t) * (1 - apaga), .6); trilha.ambiente(t, 1 - apaga); }
         if (!noMenu && t >= FIM - 1.2) { noMenu = true; if (estado === 'toca') estado = 'menu'; aoMenu(false); } }
       if (saida) { saida.k = Math.min(1, saida.k + dt / saida.dura); if (saida.k >= .62) alvoEscuro = 1; if (saida.k >= 1 && escuro >= .999) { const s = saida; saida = null; I.dorme(); s.ok(); return; } }
       I.monta(dt); lente.desenha(cena, cam);
     },
     // toca a animação; curta para quem já viu
-    toca(curta) { trilha ||= criaTrilha(); t = curta ? CURTA : 0; veloz = curta ? 1.35 : 1; estado = 'toca'; noMenu = false; escuro = 1; alvoEscuro = 0; apaga = alvoApaga = 0; if (!curta) escuro = 0; trilha?.volta(t); },
+    toca(curta) { trilha ||= criaTrilha(); t = curta ? CURTA : roteiro(0); veloz = curta ? 1.15 : 1; estado = 'toca'; noMenu = false; escuro = 1; alvoEscuro = 0; apaga = alvoApaga = 0; if (!curta) escuro = 0; trilha?.volta(t); },
     pula() { if (estado !== 'toca' || t > FIM - 1.3) return; estado = 'pulando'; alvoEscuro = 1; trilha?.toca('cala'); setTimeout(() => { if (estado === 'pulando') I.menu(); }, 640); },
     // direto no menu, com a cena já viva
     menu() { trilha ||= criaTrilha(); t = FIM; estado = 'menu'; escuro = 1; alvoEscuro = 0; apaga = alvoApaga = 0; saida = null; noMenu = true; trilha?.volta(t); aoMenu(true); },
@@ -62,5 +62,6 @@ export async function criaInicio(render, { aoMenu }) {
     vai(q, d = .016) { t = q; escuro = alvoEscuro = 0; I.monta(d); lente.desenha(cena, cam); } };
   const m4 = new T.Matrix4(), qi = new T.Quaternion();
   // ensaio: prepara cores e formas na placa de vídeo antes da primeira imagem
-  await render.compileAsync(cena, cam); I.vai(41); I.vai(20); I.vai(28); escuro = alvoEscuro = 1; t = 0; return I;
+  render.setRenderTarget(lente.rt); const prepara = render.compileAsync(cena, cam); render.setRenderTarget(null); await prepara;
+  for (const q of [41, 15, 20, 27.35, 28.6, 31.7, 33.3, 34.9, 35.1, 36.2, 39.6, 43, 45.6, 50]) { I.vai(q); await new Promise(r => setTimeout(r)); } /* passa uma vez por cada efeito: nada para carregar no meio da animação */ escuro = alvoEscuro = 1; t = 0; return I;
 }
