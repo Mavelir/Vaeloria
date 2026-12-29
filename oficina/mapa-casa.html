@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><title>Oficina: a casa vista de cima</title><body style="margin:0;background:#222">
+<!-- Fotografa a casa por cima, sem o teto, para o mapa de dentro. ?grava salva jogo/arte/mapa-casa.webp -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three'; import { criaCasa } from '../jogo/casa.js'; import { QUADRO_CASA as Q } from '../jogo/mapa.js';
+const E = 90, W = Q.w * E, H = Q.h * E, r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H, false); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.15; r.outputColorSpace = T.SRGBColorSpace;
+const cena = new T.Scene(); criaCasa(cena); cena.background = null; cena.fog = null; r.setClearColor(0, 0); cena.traverse(o => { if (o.isSprite || o.isPoints || (o.isMesh && o.material.blending === T.AdditiveBlending)) o.visible = false; if (o.isLight && !o.isAmbientLight && !o.isHemisphereLight) o.castShadow = false; });
+cena.add(new T.HemisphereLight('#fff0d6', '#6a5a48', 1.7)); const s = new T.DirectionalLight('#ffdca6', 1.5); s.position.set(-4, 9, -5); cena.add(s);
+const k = new T.OrthographicCamera(-Q.w / 2, Q.w / 2, Q.h / 2, -Q.h / 2, 0, 30); k.up.set(0, 0, -1); k.position.set(Q.x0 + Q.w / 2, 20, Q.z0 + Q.h / 2); k.lookAt(k.position.x, 0, k.position.z); k.near = 20 - 2.15; k.updateProjectionMatrix();
+await new Promise(q => setTimeout(q, 1500)); r.render(cena, k); const c = r.domElement; c.style.cssText = 'height:100vh;display:block'; document.body.append(c); if (location.search === '?grava') { const b = await new Promise(q => c.toBlob(q, 'image/webp', .86)); await fetch('/jogo/arte/mapa-casa.webp', { method: 'POST', body: b }); window.kb = b.size >> 10; } window.pronto = true;
+</script></body></html>

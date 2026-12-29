@@ -15,8 +15,8 @@ export function criaMenu({ inicio, temJogo, comeca, cheia, podeCheia, aoImagem, 
   const vai = q => { if (inicio.estado !== 'menu') return; fecha(); titulo.className = 'sumiu'; titulo.inert = true; comeca(q); };
   // --- configurações ---
   const S = [['aVolume', 'volume', '%', volume], ['aMouse', 'mouse', '%']], C = [['aCalmo', 'calmo'], ['aLegendas', 'legendas']], legendas = () => document.body.classList.toggle('semlegenda', !ajustes.legendas); legendas();
-  const le = () => { for (const [i, k, u] of S) { $(i).value = ajustes[k]; $(i).nextElementSibling.textContent = ajustes[k] + u; } for (const [i, k] of C) $(i).checked = ajustes[k]; $('aImagem').value = ajustes.imagem; };
-  for (const [i, k, u, f] of S) $(i).oninput = e => { grava(k, +e.target.value); e.target.nextElementSibling.textContent = ajustes[k] + u; f?.(); };
+  const enche = e => e.style.setProperty('--p', (e.value - e.min) / (e.max - e.min)), le = () => { for (const [i, k, u] of S) { $(i).value = ajustes[k]; enche($(i)); $(i).nextElementSibling.textContent = ajustes[k] + u; } for (const [i, k] of C) $(i).checked = ajustes[k]; $('aImagem').value = ajustes.imagem; };
+  for (const [i, k, u, f] of S) $(i).oninput = e => { grava(k, +e.target.value); enche(e.target); e.target.nextElementSibling.textContent = ajustes[k] + u; f?.(); };
   for (const [i, k] of C) $(i).onchange = e => { grava(k, e.target.checked); legendas(); }; $('aImagem').onchange = e => { grava('imagem', e.target.value); aoImagem(); };
   if (toque) $('aMouse').parentElement.firstChild.textContent = 'Velocidade do olhar';
   $('cheia3').hidden = !podeCheia; $('cheia3').onclick = cheia; $('reve').onclick = $('reve2').onclick = () => { voltaA = null; fecha(); toca(false); }; $('mundo').onclick = $('mundo2').onclick = () => { voltaA = null; vai('mundo'); }; $('jornada').onclick = () => vai(temJogo() ? 'continua' : 'historia'); $('fechaAjustes').onclick = fecha; $('ajustes').onclick = $('ajustes3').onclick = () => abre('opcoesJogo', true); $('ajustes2').onclick = () => abre('opcoesJogo', false);

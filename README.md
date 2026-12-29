@@ -26,6 +26,7 @@ Abra http://localhost:5179/jogo/index.html
 | Mouse | girar a câmera |
 | Scroll | aproximar e afastar |
 | E | bolsa |
+| R | mapa (a roda aproxima, arrastar passeia) |
 | F | interagir |
 | Q | sentar |
 | T | tela cheia |
@@ -41,6 +42,8 @@ Correr gasta energia: acima da metade ela dispara, abaixo da metade corre mais d
 - `VAELORIA-documento.md`: a história e as regras
 - `ABERTURA-plano.md`: o plano da abertura na floresta
 - `jogo/tela/`: a tela inicial: a Mavelir na floresta (`tela.js`), as reações dela a cada opção do menu (`reacoes.js`) e os desenhos feitos por código (`desenhos.js`); as camadas da imagem saem de `oficina/tela-nova.html`
+- `jogo/mapa.js`: o mapa pintado e a setinha; a pintura não é uma planta, então `PINOS` liga cada lugar e trilha do mundo ao seu ponto nela. A pintura sai de `oficina/mapa-arte.html` e a da casa, de `oficina/mapa-casa.html`
+- `jogo/ornamentos.js`: os enfeites do HUD, do mapa e das Configurações, desenhados por código
 - `jogo/inicio/`: a cinemática do anjo, guardada e fora do jogo por enquanto (só a música e os sons são usados): o anjo e o seu esqueleto (`esqueleto.js`), o cetro, o nome e a música; os tempos ficam em `roteiro.js`
 - `ARTE-DO-ANJO.md`: prompt, export, código e critérios para a versão em imagem do anjo
 - `CINEMATICA-ABERTURA-plano.md`: o plano da cinemática da tela inicial
