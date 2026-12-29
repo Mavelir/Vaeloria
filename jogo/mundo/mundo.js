@@ -17,7 +17,7 @@ export function criaMundo(render) {
   const lista = [], ant = new T.Vector3(); let tapadas = 0;
   const perto = (x, z) => { lista.length = 0; blocos.perto(x, z, lista); return reg.perto(x, z, lista); };
   const coletas = criaColetas(cena, reg.itens);
-  return { cena, vivos, coletas, itens: reg.itens, assentos: reg.assentos, bilhete: reg.bilhete, portaCasa: reg.portaCasa, grama, sol, oclusao, blocos, aberto: true,
+  return { cena, vivos, aguas: reg.aguas, coletas, itens: reg.itens, assentos: reg.assentos, bilhete: reg.bilhete, portaCasa: reg.portaCasa, grama, sol, oclusao, blocos, aberto: true,
     chao(x, z, y) { let h = Math.max(altura(x, z), degrau(x, z)); for (const s of perto(x, z)) if (y > s.top - .35 && s.top > h && Math.hypot(x - s.x, z - s.z) < s.r + .1) h = s.top; return h; },
     empurra(p) { for (const s of perto(p.x, p.z)) { if (p.y > s.top - .35 || p.y + 1.5 < s.base) continue; const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), m = s.r + .28; if (d < m && d > .001) { p.x = s.x + dx / d * m; p.z = s.z + dz / d * m; } } const r = Math.hypot(p.x, p.z); if (r > LIMITE) { p.x *= LIMITE / r; p.z *= LIMITE / r; } },
     tapa(x, y, z) { if (y < altura(x, z) + .22) return true; for (const s of perto(x, z)) if (s.r > .5 && y < s.top && y > s.base && Math.hypot(x - s.x, z - s.z) < s.r + .15) return true; return false; },

@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { sorte, ruido } from './terreno.js';
+import { relevo } from '../efeitos.js';
 export const tela = (w, f, rep, h = w) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const x = new T.CanvasTexture(c); x.colorSpace = T.SRGBColorSpace; x.anisotropy = 4; if (rep) { x.wrapS = x.wrapT = T.RepeatWrapping; x.repeat.set(...rep); } return x; };
 const casca = (x, t, c1, c2) => { x.fillStyle = c1; x.fillRect(0, 0, t, t); for (let i = 0; i < 260; i++) { x.strokeStyle = sorte() > .45 ? c2 : 'rgba(255,225,180,.10)'; x.lineWidth = 1 + sorte() * 4; const a = sorte() * t, b = sorte() * t, l = 20 + sorte() * 70; const p = a + sorte() * 10 - 5, q = a + sorte() * 10 - 5, r = a + sorte() * 6 - 3; for (const d of [0, -t]) { /* o risco que sai por baixo volta por cima: sem emenda */ x.beginPath(); x.moveTo(a, b + d); x.bezierCurveTo(p, b + d + l * .3, q, b + d + l * .6, r, b + d + l); x.stroke(); } } };
 export const texCasca = (c1, c2, rep) => tela(256, (x, t) => casca(x, t, c1, c2), rep);
@@ -26,7 +27,7 @@ export function copa(blocos, porBloco, tam, atlas = .5) {
 // textura (ou nenhuma) vira um desenho só
 const comuns = new Map(), comum = m => {
   if (!m.isMeshStandardMaterial || m.transparent || m.alphaTest || Object.hasOwn(m, 'customProgramCacheKey') || m.emissiveMap || (m.emissive.getHex() && !m.userData.brilho)) return null;
-  const metal = m.metalness > .2, k = [m.map?.uuid, m.side, metal, m.userData.brilho].join(); if (!comuns.has(k)) { const n = new T.MeshStandardMaterial({ map: m.map, side: m.side, vertexColors: true, roughness: metal ? .42 : m.map ? .92 : .8, metalness: metal ? .5 : 0 }); if (m.userData.brilho) { n.emissive.set('#fff'); n.emissiveIntensity = .55; n.roughness = .2; n.customProgramCacheKey = () => 'brilho'; n.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor;'); }; } comuns.set(k, n); } return comuns.get(k);
+  const metal = m.metalness > .2, k = [m.map?.uuid, m.side, metal, m.userData.brilho].join(); if (!comuns.has(k)) { const n = new T.MeshStandardMaterial({ map: m.map, normalMap: m.map?.image?.getContext && m.map.wrapS === T.RepeatWrapping ? relevo(m.map) : null, side: m.side, vertexColors: true, roughness: metal ? .42 : m.map ? .92 : .8, metalness: metal ? .5 : 0 }); if (m.userData.brilho) { n.emissive.set('#fff'); n.emissiveIntensity = .55; n.roughness = .2; n.customProgramCacheKey = () => 'brilho'; n.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= vColor;'); }; } comuns.set(k, n); } return comuns.get(k);
 };
 export function funde(grupo) {
   grupo.updateMatrixWorld(true); const inv = grupo.matrixWorld.clone().invert(), por = new Map(), tira = [];

@@ -45,6 +45,7 @@ Correr gasta energia: acima da metade ela dispara, abaixo da metade corre mais d
 - `jogo/mapa.js`: o mapa pintado e a setinha; a pintura não é uma planta, então `PINOS` liga cada lugar e trilha do mundo ao seu ponto nela. A pintura sai de `oficina/mapa-arte.html` e a da casa, de `oficina/mapa-casa.html`
 - `jogo/ornamentos.js`: os enfeites do HUD, do mapa e das Configurações, desenhados por código
 - `jogo/mundo/`: o mundo aberto. `morro.js` é o relevo do vilarejo (patamares, escadarias, riacho); `vilarejo.js` monta rochas, flores, água e enfeites; `casas.js` tem um formato para cada chalé; `feira.js` tem as barracas e as lojinhas; `formas.js` guarda as formas que todos usam. `vivos.js` cuida da fumaça, do brilho das janelas, dos passarinhos, dos coelhos e das borboletas; `sons.js` faz os sons do lugar e diz em que chão ela pisa.
+- `jogo/efeitos.js`: a imagem final: sombra de contato, raios de sol, brilho, foco, rastro ao girar e cor; também o relevo das texturas e a luz que atravessa folhas e pele. `agua.js` é a água com reflexo e refração. Tudo pode ser desligado em Configurações.
 - `jogo/inicio/`: a cinemática do anjo, guardada e fora do jogo por enquanto (só a música e os sons são usados): o anjo e o seu esqueleto (`esqueleto.js`), o cetro, o nome e a música; os tempos ficam em `roteiro.js`
 - `MAVELIR-evolucao.md`: as 3 etapas para evoluir a Mavelir, com prompts, parâmetros e critérios
 - `ARTE-DO-ANJO.md`: prompt, export, código e critérios para a versão em imagem do anjo
