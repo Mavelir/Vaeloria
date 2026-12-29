@@ -41,5 +41,6 @@ Correr gasta energia: acima da metade ela dispara, abaixo da metade corre mais d
 - `VAELORIA-documento.md`: a história e as regras
 - `ABERTURA-plano.md`: o plano da abertura na floresta
 - `jogo/inicio/`: a tela inicial: o anjo e o seu esqueleto (`esqueleto.js`), o cetro, o nome e a música; os tempos ficam em `roteiro.js`
+- `ARTE-DO-ANJO.md`: prompt, export, código e critérios para a versão em imagem do anjo
 - `CINEMATICA-ABERTURA-plano.md`: o plano da cinemática da tela inicial
 - `TELA-INICIAL-plano.md`: o primeiro plano, já substituído
