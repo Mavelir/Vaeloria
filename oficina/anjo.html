@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><meta charset="utf-8"><title>Oficina: anjo e cetro</title><style>html,body{margin:0;height:100%;background:#556;overflow:hidden}canvas{width:100%;height:100%;display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<body><canvas id="c"></canvas><script type="module">
+import * as T from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const r = new T.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true }), s = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .01, 50); s.background = new T.Color('#667'); r.toneMapping = T.ACESFilmicToneMapping; s.environment = new T.PMREMGenerator(r).fromScene(new RoomEnvironment()).texture; const l = new T.DirectionalLight('#fff', 2); l.position.set(2, 3, 4); s.add(l);
+const L = new GLTFLoader(); const [a, c] = await Promise.all(['anjo', 'cetro'].map(n => L.loadAsync('modelos/' + n + '.glb'))); window.M = {}; for (const [n, g] of [['anjo', a], ['cetro', c]]) { g.scene.traverse(o => { if (o.isMesh) M[n] = o; }); }
+// vista(nome, [[giro, altura, alvo xyz, distancia]...])
+window.vista = (n, V) => { const W = innerWidth, H = innerHeight; r.setSize(W, H, false); for (const k in M) M[k].removeFromParent(); s.add(M[n]); const w = W / V.length | 0; r.setScissorTest(true); r.autoClear = true; V.forEach(([g, e, p, d], i) => { r.setViewport(i * w, 0, w, H); r.setScissor(i * w, 0, w, H); cam.aspect = w / H; cam.updateProjectionMatrix(); const t = new T.Vector3(...p); cam.position.set(Math.sin(g) * Math.cos(e) * d, Math.sin(e) * d, Math.cos(g) * Math.cos(e) * d).add(t); cam.lookAt(t); r.render(s, cam); }); return n; };
+Object.assign(window, { T, r, s, cam, l, pronto: true }); vista('anjo', [[0, 0, [0, 0, 0], 4], [2.2, .1, [0, 0, 0], 4]]);
+</script></html>

@@ -40,4 +40,6 @@ Correr gasta energia: acima da metade ela dispara, abaixo da metade corre mais d
 - `oficina/`: ferramentas usadas para preparar os modelos, as vozes e os testes
 - `VAELORIA-documento.md`: a história e as regras
 - `ABERTURA-plano.md`: o plano da abertura na floresta
-- `TELA-INICIAL-plano.md`: o plano da animação da tela inicial (ainda não construída)
+- `jogo/inicio/`: a tela inicial: o anjo e o seu esqueleto (`esqueleto.js`), o cetro, o nome e a música; os tempos ficam em `roteiro.js`
+- `CINEMATICA-ABERTURA-plano.md`: o plano da cinemática da tela inicial
+- `TELA-INICIAL-plano.md`: o primeiro plano, já substituído

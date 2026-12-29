@@ -17,8 +17,8 @@ export const LUGARES = [
 ];
 export const [VILA, CIRCULO, LAGO, COGUMELOS, RUINAS, VALE] = LUGARES, RAIO_LAGO = 22;
 export const CASAS = [[90, 21, 1.28, '#8f4a32', 1], [57, 20, 1, '#5f7a3c'], [123, 20, .95, '#4f6f7c'], [181, 20, 1.05, '#a06a35'], [246, 20, 1, '#5f7a3c'], [299, 20, .92, '#8f4a32'], [2, 20, 1.02, '#4f6f7c']].map(([a, d, e, telha, familia]) => ({ x: Math.cos(a * Math.PI / 180) * d, z: Math.sin(a * Math.PI / 180) * d, e, telha, familia }));
-const trilhas = [[0, 0, 26, 17], [26, 17, 62, 38], [62, 38, 97, 74], [0, 0, -23, 18], [-23, 18, -50, 40], [-50, 40, -78, 68], [0, 0, -22, -16], [-22, -16, -58, -38], [-58, -38, -84, -66], [0, 0, 30, -21], [30, -21, 77, -50], [0, 0, 0, -30], [0, -30, 14, -74], [14, -74, 8, -122], ...CASAS.map(c => [0, 0, c.x * .84, c.z * .84])];
-export const noCaminho = (x, z) => { let d = Math.hypot(x, z) - 6; for (const [a, b, c, e] of trilhas) { const u = c - a, v = e - b, t = Math.min(1, Math.max(0, ((x - a) * u + (z - b) * v) / (u * u + v * v))); d = Math.min(d, Math.hypot(x - a - u * t, z - b - v * t)); } return Math.max(0, d) + (ruido(x * .5, z * .5) - .5) * 1.2; };
+export const TRILHAS = [[0, 0, 26, 17], [26, 17, 62, 38], [62, 38, 97, 74], [0, 0, -23, 18], [-23, 18, -50, 40], [-50, 40, -78, 68], [0, 0, -22, -16], [-22, -16, -58, -38], [-58, -38, -84, -66], [0, 0, 30, -21], [30, -21, 77, -50], [0, 0, 0, -30], [0, -30, 14, -74], [14, -74, 8, -122], ...CASAS.map(c => [0, 0, c.x * .84, c.z * .84])];
+export const noCaminho = (x, z) => { let d = Math.hypot(x, z) - 6; for (const [a, b, c, e] of TRILHAS) { const u = c - a, v = e - b, t = Math.min(1, Math.max(0, ((x - a) * u + (z - b) * v) / (u * u + v * v))); d = Math.min(d, Math.hypot(x - a - u * t, z - b - v * t)); } return Math.max(0, d) + (ruido(x * .5, z * .5) - .5) * 1.2; };
 const perto = (l, x, z) => Math.hypot(x - l.x, z - l.z);
 export function altura(x, z) {
   const r = Math.hypot(x, z); let h = .3 + ruido(x * .045 + 9, z * .045 + 3) * 2 + ruido(x * .13, z * .13) * .45 + Math.max(0, ruido(x * .016 + 20, z * .016 + 5) - .38) * 17 * S(38, 80, r);

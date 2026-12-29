@@ -3,10 +3,11 @@ import { ajustes, grava } from './ajustes.js';
 import { volume, som } from './som.js';
 const $ = i => document.getElementById(i);
 export function criaMenu({ inicio, temJogo, comeca, cheia, podeCheia, aoImagem, toque }) {
-  const nav = $('menu'), botoes = [...nav.querySelectorAll('button')], pular = $('pulaInicio'), titulo = $('titulo'); let aberta = null, voltaA = null, desde = 0;
+  const nav = $('menu'), botoes = [...$('lista').querySelectorAll('button')], pular = $('pulaInicio'), titulo = $('titulo'); let aberta = null, voltaA = null, desde = 0, mostrou = 0;
+  $('lista').addEventListener('focusin', e => botoes.forEach(b => b.classList.toggle('sel', b === e.target)));
   // o menu mora logo abaixo do nome; em pé, vai para o pé da tela
   const arruma = () => { const pe = innerWidth < innerHeight * .9, [x, y, l] = inicio.lugares().b, h = l * inicio.nome.razao, e = document.body; e.classList.toggle('empe', pe); titulo.style.setProperty('--mx', x - l * .43 + 'px'); titulo.style.setProperty('--my', y + h * .42 + 'px'); titulo.style.setProperty('--ml', l + 'px'); }; addEventListener('resize', arruma);
-  const mostra = direto => { arruma(); $('continua').disabled = !temJogo(); pular.hidden = $('desperta').hidden = $('tchau').hidden = true; titulo.className = ''; titulo.inert = !!aberta; nav.className = direto ? '' : 'nasce'; nav.hidden = false; if (!ajustes.viu) grava('viu', true); if (!aberta) (temJogo() ? $('continua') : $('historia')).focus({ preventScroll: true }); };
+  const mostra = direto => { arruma(); mostrou = performance.now(); { const s = temJogo(); $('continua').disabled = !s; $('situacao').className = s ? 'salvo' : ''; $('situacao').textContent = s ? 'Jogo salvo neste computador' : 'Nenhum jogo salvo ainda'; $('jornada').textContent = s ? 'Continuar jornada' : 'Iniciar jornada'; } pular.hidden = $('desperta').hidden = $('tchau').hidden = true; titulo.className = ''; titulo.inert = !!aberta; nav.className = direto ? '' : 'nasce'; nav.hidden = false; if (!ajustes.viu2) grava('viu2', true); if (!aberta) (temJogo() ? $('continua') : $('historia')).focus({ preventScroll: true }); };
   const abre = (id, titular) => { if (titular !== false && titulo.inert) return; voltaA = document.activeElement; aberta = $(id); aberta.hidden = false; titulo.inert = $('pausa').inert = true; if (id === 'opcoesJogo') { le(); $('reve').hidden = $('mundo').hidden = !titular; } aberta.querySelector('.forte').focus({ preventScroll: true }); };
   const fecha = () => { if (!aberta) return; aberta.hidden = true; aberta = null; titulo.inert = $('pausa').inert = false; voltaA?.focus({ preventScroll: true }); };
   const toca = curta => { nav.hidden = true; $('desperta').hidden = $('tchau').hidden = true; pular.hidden = false; desde = performance.now(); inicio.toca(curta); };
@@ -18,18 +19,18 @@ export function criaMenu({ inicio, temJogo, comeca, cheia, podeCheia, aoImagem, 
   for (const [i, k, u, f] of S) $(i).oninput = e => { grava(k, +e.target.value); e.target.nextElementSibling.textContent = ajustes[k] + u; f?.(); };
   for (const [i, k] of C) $(i).onchange = e => { grava(k, e.target.checked); legendas(); }; $('aImagem').onchange = e => { grava('imagem', e.target.value); aoImagem(); };
   if (toque) $('aMouse').parentElement.firstChild.textContent = 'Velocidade do olhar';
-  $('cheia3').hidden = !podeCheia; $('cheia3').onclick = cheia; $('reve').onclick = () => { voltaA = null; fecha(); toca(false); }; $('mundo').onclick = () => { voltaA = null; vai('mundo'); }; $('fechaAjustes').onclick = fecha; $('ajustes').onclick = () => abre('opcoesJogo', true); $('ajustes2').onclick = () => abre('opcoesJogo', false);
+  $('cheia3').hidden = !podeCheia; $('cheia3').onclick = cheia; $('reve').onclick = $('reve2').onclick = () => { voltaA = null; fecha(); toca(false); }; $('mundo').onclick = $('mundo2').onclick = () => { voltaA = null; vai('mundo'); }; $('jornada').onclick = () => vai(temJogo() ? 'continua' : 'historia'); $('fechaAjustes').onclick = fecha; $('ajustes').onclick = $('ajustes3').onclick = () => abre('opcoesJogo', true); $('ajustes2').onclick = () => abre('opcoesJogo', false);
   // --- opções ---
   $('historia').onclick = () => temJogo() ? abre('confirma') : vai('historia'); $('recomeca').onclick = () => { voltaA = null; vai('historia'); }; $('desiste').onclick = fecha; $('continua').onclick = () => vai('continua');
   $('sair').onclick = () => { if (inicio.estado !== 'menu') return; nav.hidden = true; inicio.adeus(); $('tchau').hidden = false; }; $('fica').onclick = () => { inicio.fica(); mostra(false); };
-  $('desperta').onclick = () => toca(ajustes.viu); pular.onclick = e => { e.stopPropagation(); pula(); }; titulo.addEventListener('click', e => { if (e.target === titulo) pula(); });
+  $('desperta').onclick = () => toca(ajustes.viu2); pular.onclick = e => { e.stopPropagation(); pula(); }; titulo.addEventListener('click', e => { if (e.target === titulo) pula(); });
   for (const b of botoes) b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse' && !b.disabled && !aberta) b.focus({ preventScroll: true }); });
   addEventListener('keydown', e => {
     if (aberta) { if (e.code === 'Escape') { if (!e.repeat) fecha(); e.preventDefault(); } if (e.code !== 'KeyT') e.stopImmediatePropagation(); return; }
     if (!inicio.ativo || e.ctrlKey || e.metaKey || e.altKey || e.code === 'KeyT' || e.code === 'Tab' || /^(F\d|Shift|Control|Alt|Meta)/.test(e.key)) return;
-    if (!$('desperta').hidden) { if (!e.repeat) toca(ajustes.viu); return e.preventDefault(); }
+    if (!$('desperta').hidden) { if (!e.repeat) toca(ajustes.viu2); return e.preventDefault(); }
     if (inicio.estado === 'toca' && nav.hidden) { if (!e.repeat) pula(); return e.preventDefault(); }
-    const d = { ArrowDown: 1, KeyS: 1, ArrowUp: -1, KeyW: -1 }[e.code]; if (!d || nav.hidden) return; const L = botoes.filter(b => !b.disabled), i = L.indexOf(document.activeElement); L[i < 0 ? 0 : (i + d + L.length) % L.length].focus({ preventScroll: true }); som('letra'); e.preventDefault();
+    const d = { ArrowDown: 1, KeyS: 1, ArrowUp: -1, KeyW: -1 }[e.code]; if (nav.hidden) return; if (!d) { const aceita = /^(Enter|Space)$/.test(e.code) ? document.activeElement?.tagName !== 'BUTTON' : e.key.length === 1; if (aceita && !e.repeat && performance.now() - mostrou > 900) { $('jornada').click(); e.preventDefault(); } return; } const L = botoes.filter(b => !b.disabled), i = L.indexOf(document.activeElement); L[i < 0 ? 0 : (i + d + L.length) % L.length].focus({ preventScroll: true }); som('letra'); e.preventDefault();
   }, true);
   return { mostra, get aberta() { return !!aberta; }, pronto() { arruma(); $('carregando').hidden = true; const b = $('desperta'); b.firstChild.textContent = toque ? 'Toque para despertar' : 'Clique para despertar'; b.hidden = false; b.focus({ preventScroll: true }); }, some() { nav.hidden = pular.hidden = true; titulo.className = 'sai'; }, volta() { titulo.className = ''; } };
 }

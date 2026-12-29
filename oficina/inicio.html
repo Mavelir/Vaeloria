@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR"><meta charset="utf-8"><title>Oficina: tela inicial</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Almendra:wght@400;700&display=swap"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100%;height:100%;display:block}</style>
+<html lang="pt-BR"><meta charset="utf-8"><title>Oficina: tela inicial</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap"><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100%;height:100%;display:block}</style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <body><canvas id="c"></canvas><script type="module">
 // Prova da tela inicial: I.vai(t) mostra um instante; folha([t...], colunas) mostra vários; custo(t) mede
@@ -8,6 +8,7 @@ const r = new T.WebGLRenderer({ canvas: document.getElementById('c'), antialias:
 const a = performance.now(); window.I = await criaInicio(r, { aoMenu() {} }); window.montou = performance.now() - a; I.vai(39);
 window.vai = t => { for (let i = 0; i < 2; i++) I.vai(t); return t; };
 window.folha = (L, col = 3) => { let k = document.getElementById('f'); if (!k) { k = document.createElement('canvas'); k.id = 'f'; k.style.cssText = 'position:fixed;inset:0;z-index:2'; document.body.append(k); } const W = k.width = innerWidth * 2, w = W / col | 0, h = w * innerHeight / innerWidth | 0; k.height = h * Math.ceil(L.length / col); k.style.height = 'auto'; k.style.maxHeight = '100%'; k.style.width = 'auto'; k.style.maxWidth = '100%'; const x = k.getContext('2d'); L.forEach((t, i) => { I.vai(t); I.vai(t); x.drawImage(r.domElement, i % col * w, (i / col | 0) * h, w, h); x.fillStyle = '#9ff'; x.font = '26px sans-serif'; x.fillText(t, i % col * w + 10, (i / col | 0) * h + 30); }); return 'ok'; };
+window.perto = (t, p, l, fov = 25) => { const R = I.lente.desenha; I.lente.desenha = (c, k) => { k.position.set(...p); k.lookAt(...l); k.fov = fov; k.updateProjectionMatrix(); k.updateMatrixWorld(true); R(c, k); }; I.vai(t); I.vai(t); I.lente.desenha = R; return 'ok'; };
 window.tira = () => document.getElementById('f')?.remove();
 window.custo = t => { const gl = r.getContext(), b = new Uint8Array(4), l = [], c = []; for (let i = 0; i < 24; i++) { const a = performance.now(); I.vai(t + i / 60); const m = performance.now(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); l.push(performance.now() - a); c.push(m - a); } l.sort((a, b) => a - b); c.sort((a, b) => a - b); return { total: +l[12].toFixed(1), cpu: +c[12].toFixed(1) }; };
 window.R3 = r; window.pronto = true;

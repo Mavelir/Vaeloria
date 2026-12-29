@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>A mão direita, aberta</title>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// a mesma palma da mão que segura o cetro (forja-anjo.html), com os dedos soltos: aparece enquanto o cetro não está na mão. Abrir com ?grava para refazer jogo/arte/mao.glb
+import * as T from 'three'; import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { eli, cone, fio, junta, funda, esculpe } from '/jogo/escultura.js';
+const BASE = [0.82935, 0.04395, 0.557, 0, -0.09926, 0.99263, 0.06948, 0, -0.54984, -0.11292, 0.8276, 0, -0.42605, 0.36271, 0.36648, 1], e = .86;
+const une = (l, k) => (x, y, z) => { let d = 1e3; for (const f of l) if (!f.longe || f.longe(x, y, z) < d + k) d = funda(d, f(x, y, z), k); return d; };
+const L = [.90, 1, .94, .76], C = [.9, 1, 1.12, 1.3], dedos = une([0, 1, 2, 3].map(i => { const y = .031 - i * .0205, a = (1.3 - i) * .10, r = [.0108, .0112, .0108, .0094][i], p = [[-.047, y + .002, .012]]; let ang = .10; for (const [t, dob] of [[.036, .22], [.027, .42], [.020, .38]]) { ang += dob * C[i]; const q = p[p.length - 1], c = t * L[i]; p.push([q[0] + Math.sin(ang) * c, q[1] + a * c, q[2] + Math.cos(ang) * c]); } return fio(p, [r * 1.10, r * 1.02, r * .94, r * .76]); }), .0025);
+const palma = junta(.018, eli(-.047, .002, -.018, .0145, .041, .038), cone([-.040, .018, -.030], [-.034, .034, -.030], .016, .014), cone([-.046, 0, -.045], [-.040, -.002, -.105], .024, .0225)), dedao = fio([[-.036, .026, -.030], [-.026, .044, -.014], [-.016, .055, .008], [-.008, .060, .026]], [.0145, .0122, .0106, .0082]), tend = une([0, 1, 2, 3].map(i => fio([[-.052, .031 - i * .0205, .010], [-.056, .016 - i * .010, -.045]], [.0055, .0028])), .002);
+const m = esculpe((x, y, z) => funda(funda(funda(palma(x, y, z), dedos(x, y, z), .010), dedao(x, y, z), .010), tend(x, y, z), .008), [-.085, -.065, -.12, .065, .085, .115], .0026), M = new T.Matrix4().fromArray(BASE).scale(new T.Vector3(e, e, e));
+const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(Float32Array.from(m.p), 3)); g.setAttribute('normal', new T.BufferAttribute(Float32Array.from(m.N), 3)); g.setIndex(new T.BufferAttribute(new Uint32Array(m.t), 1)); g.applyMatrix4(M);
+const o = new T.BufferGeometry(), E = 1.2, q = (a, A, k, d) => new T.BufferAttribute(A.from(a.array, v => Math.round(Math.max(-1, Math.min(1, v / d)) * k)), 3, true); o.setAttribute('position', q(g.attributes.position, Int16Array, 32767, E)); o.setAttribute('normal', q(g.attributes.normal, Int8Array, 127, 1)); o.setIndex(g.index.count && g.attributes.position.count < 65536 ? new T.BufferAttribute(new Uint16Array(g.index.array), 1) : g.index);
+const G = new T.Group(), me = new T.Mesh(o, new T.MeshStandardMaterial()); me.name = 'aberta'; me.scale.setScalar(E); G.add(me);
+window.info = { pontos: g.attributes.position.count, tri: g.index.count / 3 }; if (location.search === '?grava') { const b = await new GLTFExporter().parseAsync(G, { binary: true }); await fetch('/jogo/arte/mao.glb', { method: 'POST', body: b }); info.kb = b.byteLength / 1024 | 0; } window.pronto = true;
+</script>

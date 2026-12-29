@@ -8,7 +8,7 @@ export function criaLente(render) {
   const u = { a: { value: rt.texture }, b: { value: p[0].texture }, c: { value: p[2].texture }, uAsp: { value: 1 }, uCentro: { value: new T.Vector2(.5, .5) }, uOnda: { value: 0 }, uForca: { value: 0 }, uClarao: { value: 0 }, uCor: { value: new T.Color() }, uEscuro: { value: 0 }, uT: { value: 0 } };
   const fim = mk(u, `varying vec2 v; uniform sampler2D a,b,c; uniform float uAsp,uOnda,uForca,uClarao,uEscuro,uT; uniform vec2 uCentro; uniform vec3 uCor;
     void main(){ vec2 p=v; if(uForca>.002){ vec2 d=(v-uCentro)*vec2(uAsp,1.); float r=length(d), k=exp(-pow((r-uOnda)*7.,2.)); p-=d/max(r,.001)*k*uForca*.03*vec2(1./uAsp,1.); }
-      vec3 x=texture2D(a,p).rgb+texture2D(b,p).rgb*.55+texture2D(c,p).rgb*.75; vec2 w=(v-.5)*vec2(1.,1.1); float vg=1.-smoothstep(.12,.72,dot(w,w)*1.9)*.8; x*=vg; float cd=length((v-uCentro)*vec2(uAsp,1.)); x+=mix(uCor,vec3(1.),.35)*uClarao*vg*(.05+.10*exp(-cd*cd*1.2)+1.5*exp(-cd*cd*9.)); x*=1.-uEscuro;
+      vec3 x=texture2D(a,p).rgb+texture2D(b,p).rgb*.55+texture2D(c,p).rgb*.75; vec2 w=(v-.5)*vec2(1.,1.1); float vg=1.-smoothstep(.12,.72,dot(w,w)*1.9)*.8; x*=vg; float cd=length((v-uCentro)*vec2(uAsp,1.)); float lu=min(1.,uClarao*.2); x+=mix(mix(uCor,vec3(1.),.35)+.10*cos(6.283*(cd*1.1-uT*.35+vec3(0.,.33,.66))),vec3(1.,.93,.90),lu*.8)*uClarao*mix(vg,1.,lu)*(.05+.10*exp(-cd*cd*1.2)+1.5*exp(-cd*cd*9.)); x*=1.-uEscuro;
       float g=fract(sin(dot(gl_FragCoord.xy+fract(uT)*61.,vec2(12.9898,78.233)))*43758.5453); gl_FragColor=vec4(x,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
