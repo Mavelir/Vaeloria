@@ -32,4 +32,5 @@ Abra http://localhost:5179/jogo/index.html
 - `jogo/abertura/`: a cinemática de abertura (os tempos ficam em `roteiro.js`)
 - `oficina/`: ferramentas usadas para preparar os modelos, as vozes e os testes
 - `VAELORIA-documento.md`: a história e as regras
-- `ABERTURA-plano.md`: o plano da abertura
+- `ABERTURA-plano.md`: o plano da abertura na floresta
+- `TELA-INICIAL-plano.md`: o plano da animação da tela inicial (ainda não construída)
