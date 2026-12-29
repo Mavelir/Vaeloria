@@ -2,6 +2,10 @@
 
 Jogo narrativo de fantasia, em 3ª pessoa e mundo aberto, que roda direto no navegador. Todo feito por código, sem Unity e sem Blender.
 
+## Jogar
+
+**https://mavelir.github.io/Vaeloria/**
+
 ## Jogar neste computador
 
 É preciso ter o [Node.js](https://nodejs.org). Depois, na pasta do projeto:
