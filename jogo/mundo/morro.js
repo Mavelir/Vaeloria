@@ -18,6 +18,7 @@ export const DEGRAU = e => Math.round((e.ate - e.de) / .168);
 // altura do degrau de pedra em que se pisa
 export function degrau(x, z) { if (Math.hypot(x, z) > 22) return -9; const q = naEscada(x, z, 1.3); if (!q || q[2] < .001 || q[2] > .999) return -9; const n = DEGRAU(q[3]); return q[3].de + Math.ceil(q[2] * n) / n * (q[3].ate - q[3].de); }
 export const noRiacho = (x, z) => { let d = Math.hypot(x - LAGUINHO.x, z - LAGUINHO.z) - LAGUINHO.r; for (let i = 1; i < RIACHO.length; i++) d = Math.min(d, reta(x, z, RIACHO[i - 1], RIACHO[i])[0] - .55); return d; };
+export const noFio = (x, z) => { let d = 99; for (let i = 1; i < RIACHO.length; i++) d = Math.min(d, reta(x, z, RIACHO[i - 1], RIACHO[i])[0]); return d; }; // só o fio de água, sem o laguinho
 export const cheio = r => 1 - S(33, 50, r);
 // quanto o morro soma ao chão liso da praça
 export function morro(h, x, z) {

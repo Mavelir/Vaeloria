@@ -8,7 +8,7 @@ const C = 3.9, ALCANCE = 30, RASTRO = 7, A = .15, B = .4, TAU = Math.PI * 2, mix
 
 // ---------- recorte: cada parte miúda do chão escolhe, a cada quadro, o que está à vista ----------
 const fru = new T.Frustum(), mF = new T.Matrix4(), bola = new T.Sphere(), cortes = [];
-export function recorta(cena, f) { cortes.push(f); cena.onBeforeRender = (r, c, cam) => { if (!cam.layers.isEnabled(CAMADA.miudos)) return; fru.setFromProjectionMatrix(mF.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const g of cortes) g(cam.position); }; }
+export function recorta(cena, f) { cortes.push(f); cena.onBeforeRender = (r, c, cam) => { if (!cam.layers.isEnabled(CAMADA.miudos)) return; fru.setFromProjectionMatrix(mF.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const g of cortes) g(cam.position, fru); }; }
 const alturas = new Map(), meio = (i, j, L) => { const k = i + ',' + j + ',' + L; let h = alturas.get(k); if (h === undefined) { if (alturas.size > 4000) alturas.clear(); const x = (i + .5) * L, z = (j + .5) * L, l = [altura(x, z), altura(x - L / 2, z - L / 2), altura(x + L / 2, z - L / 2), altura(x - L / 2, z + L / 2), altura(x + L / 2, z + L / 2)]; const a = Math.min(...l), b = Math.max(...l); alturas.set(k, h = [(a + b) / 2, (b - a) / 2]); } return h; };
 const avista = (i, j, L, alto) => { const [y, m] = meio(i, j, L); bola.center.set((i + .5) * L, y + alto / 2, (j + .5) * L); bola.radius = Math.hypot(L * .71, m + alto / 2 + .3); return fru.intersectsSphere(bola); };
 // folhas e gravetos: o desenho se repete a cada 46 m; só as partes à vista vão para a placa

@@ -1,0 +1,68 @@
+// A espuma das quedas d'água: borbulhas brancas que fervem no pé da queda e respingos que saltam e caem.
+import * as T from 'three';
+import { dado } from './terreno.js';
+import { U } from './blocos.js';
+import { CAMADA } from '../efeitos.js';
+const FIM = '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
+// queda: { x, y, z: onde a água bate; dx, dz: para onde ela corre; larg }
+export function criaEspuma({ x, y, z, dx, dz, larg }) {
+  const r = dado(Math.round(x * 91 + z * 37) + 500), l = []; for (let i = 0; i < 34; i++) l.push(r() * 2 - 1, r(), 0, .055 + r() * .085); for (let i = 0; i < 46; i++) l.push(r() * 2 - 1, r(), 1, .007 + r() * .012);
+  const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aB', new T.InstancedBufferAttribute(new Float32Array(l), 4)); g.instanceCount = l.length / 4; g.boundingSphere = new T.Sphere(new T.Vector3(0, .3, 0), 1.6);
+  const cria = u => new T.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: !u, defines: u ? { FUNDO: 1 } : {}, uniforms: { ...(u && { tProf: u.tProf, px: u.px }), uT: U.uT, dir: { value: new T.Vector2(dx, dz) }, larg: { value: larg } },
+    vertexShader: `attribute vec4 aB; uniform float uT,larg; uniform vec2 dir; varying vec2 u; varying float a,s,tipo; void main(){ u=position.xy; s=aB.y; tipo=aB.z; vec2 l=vec2(-dir.y,dir.x); vec3 p; vec2 e=vec2(aB.w); float ang=0.;
+      if(tipo<.5){ float k=fract(uT*(.55+aB.y*.5)+aB.y*17.); p.xz=l*aB.x*larg*(1.+k*.25)+dir*((fract(aB.y*31.)-.45)*.26+k*k*.42); p.y=.015+.05*sin(k*3.14)*(.4+fract(aB.y*7.)); e*=.55+.75*k; a=smoothstep(0.,.12,k)*pow(1.-k,.8); ang=aB.y*40.+k; }
+      else { float d=.42+.35*fract(aB.y*13.),t=fract(uT/d+aB.y*23.)*d; vec2 v=dir*(.25+.95*fract(aB.y*5.))+l*(fract(aB.y*41.)-.5)*1.3; float vy=.75+1.25*fract(aB.y*3.); p.xz=l*aB.x*larg+v*t; p.y=vy*t-4.6*t*t+.02; a=step(0.,p.y)*.9; e.y*=1.+abs(vy-9.2*t)*.55; }
+      vec4 q=modelViewMatrix*vec4(p,1.); mat2 m=mat2(cos(ang),sin(ang),-sin(ang),cos(ang)); q.xy+=m*position.xy*e; a*=1.-smoothstep(22.,34.,-q.z); gl_Position=projectionMatrix*q; }`,
+    fragmentShader: `varying vec2 u; varying float a,s,tipo; ${u ? 'uniform sampler2D tProf; uniform vec2 px;' : ''} float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); }
+      float cel(vec2 p){ vec2 i=floor(p),f=fract(p); float m=1.; for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec2 g=vec2(x,y); m=min(m,length(g+vec2(h(i+g),h(i+g+7.3))-f)); } return m; }
+      void main(){
+      #ifdef FUNDO
+        if(texture2D(tProf,gl_FragCoord.xy*px).r<gl_FragCoord.z) discard;
+      #endif
+        float d=length(u); if(d>1.) discard; vec3 c=vec3(.84,.93,.95); float q;
+        if(tipo<.5){ float b=cel(u*2.6+s*50.); q=smoothstep(1.,.35,d+b*.35)*(.45+.55*smoothstep(.62,.18,b)); c*=.78+.34*smoothstep(.5,.08,b)+.10*u.y; } else q=smoothstep(1.,.3,d);
+        gl_FragColor=vec4(c,q*a*.85);\n${FIM}}` });
+  const m = new T.Mesh(g, cria(null)); m.position.set(x, y, z); m.renderOrder = 3; m.userData = { solto: 1, alcance: 34, criaRica: cria }; return m;
+}
+
+// A correnteza: uma lâmina de água transparente que corre pelo riacho e desce as quedas sem emenda.
+// Cada ponto guarda o TEMPO que a água leva até ali; como ela acelera ao cair, o desenho estica e apressa sozinho.
+export function criaCorrente(pontos, pocoY, pocoZ) {
+  // caminho medido de 5 em 5 cm, para a queda ter pontos suficientes
+  const P = [], A = new T.Vector3(), B = new T.Vector3(); let resto = 0; for (let i = 1; i < pontos.length; i++) { const a = pontos[i - 1], b = pontos[i], l = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), f = (c, t) => a[c] + (b[c] - a[c]) * t; for (; resto < l; resto += .05) { const t = resto / l; P.push({ x: f('x', t), y: f('y', t), z: f('z', t), tx: f('tx', t), tz: f('tz', t), bate: f('bate', t), larg: f('larg', t) }); } resto -= l; }
+  const n = P.length, lados = 8, p = [], nn = [], tg = [], u = [], q = [], id = []; let v = .55, tempo = 0;
+  P.forEach((a, i) => { const b = P[Math.min(n - 1, i + 1)], c = P[Math.max(0, i - 1)]; A.set(b.x - c.x, b.y - c.y, b.z - c.z).normalize(); a.d = A.clone(); a.cai = Math.min(1, Math.max(0, (-A.y - .3) / .5)); }); for (let i = 0; i < n;) { if (P[i].cai < .1) { P[i++].des = 0; continue; } let j = i; while (j < n && P[j].cai >= .1) j++; for (let k = i; k < j; k++) P[k].des = (k - i) / Math.max(1, j - i - 1); i = j; }
+  P.forEach((a, i) => { if (i) { const b = P[i - 1], cai = Math.max(0, b.y - a.y); v = a.cai > .1 ? Math.min(3.6, Math.sqrt(v * v + 2 * 3.4 * cai)) : v + (.55 - v) * .16; tempo += .05 / v; } B.set(0, 1, 0).addScaledVector(a.d, -a.d.y).normalize(); for (let s = 0; s <= lados; s++) { const k = s / lados * 2 - 1; p.push(a.x + a.tz * a.larg * k, a.y, a.z - a.tx * a.larg * k); nn.push(B.x, B.y, B.z); tg.push(a.d.x, a.d.y, a.d.z); u.push(s / lados, tempo); q.push(a.cai, a.bate, a.des); if (i && s) { const e = i * (lados + 1) + s, f = e - lados - 1; id.push(f - 1, f, e - 1, f, e, e - 1); } } });
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nn, 3)); g.setAttribute('aD', new T.Float32BufferAttribute(tg, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setAttribute('q', new T.Float32BufferAttribute(q, 3)); g.setIndex(id); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new T.Vector3()); g.translate(-c.x, -c.y, -c.z); g.computeBoundingSphere();
+  const cria = u => new T.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false, depthTest: !u, side: T.DoubleSide, defines: u ? { RICA: 1 } : {}, uniforms: { ...(u && { tCor: u.tCor, tProf: u.tProf, px: u.px }), uT: U.uT, uPoco: { value: new T.Vector2(pocoY, pocoZ) } },
+    vertexShader: `attribute vec3 q,aD; uniform float uT; varying vec2 u; varying vec3 k,w,nn,dd; void main(){ u=uv; k=q; nn=normal; dd=aD; float b=uv.x*2.-1.; vec3 p=position+normal*q.x*((1.-b*b)*.07+.022*sin((uv.y-uT)*13.+b*2.5)+.014*sin((uv.y-uT*1.1)*23.-b*5.)); w=(modelMatrix*vec4(p,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
+    fragmentShader: `varying vec2 u; varying vec3 k,w,nn,dd; uniform float uT; uniform vec2 uPoco;
+      #ifdef RICA
+        uniform sampler2D tCor,tProf; uniform vec2 px;
+      #endif
+      float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
+      float torce; // a altura da lâmina: ondas largas, cordões e fios finos, cada um no seu passo
+      float onda(float x,float t){ x+=torce; return n(vec2(x*5.,t*3.2))*.50+n(vec2(x*13.+3.,t*4.4-uT*.35))*.32+n(vec2(x*31.+9.,t*6.-uT*.8))*.18; }
+      void main(){ vec2 tela=gl_FragCoord.xy;
+      #ifdef RICA
+        tela*=px; if(texture2D(tProf,tela).r<gl_FragCoord.z) discard;
+      #endif
+        float cai=k.x,t=u.y-uT,x=u.x; torce=(n(vec2(x*2.5,t*1.6))-.5)*.16; float a=onda(x,t),ax=onda(x+.012,t),at=onda(x,t+.05); vec3 N=normalize(nn),D=normalize(dd),L=cross(D,N),V=cameraPosition-w; float dist=length(V); V/=dist; if(dot(N,V)<0.) N=-N;
+        vec3 M=normalize(N-L*(ax-a)*mix(5.,7.5,cai)-D*(at-a)*mix(1.6,2.2,cai)); float nv=max(dot(M,V),0.),fr=.04+.75*pow(1.-nv,3.); vec3 R=reflect(-V,M),ceu=mix(vec3(.62,.60,.46),vec3(.42,.58,.70),clamp(R.y*.8+.3,0.,1.));
+        float des=k.z,fio=n(vec2((x+torce)*34.,t*2.6))*.55+n(vec2((x-torce)*71.,t*4.2-uT*.6))*.45; // riscos de ar presos na água
+        float rasga=mix(.70,.34,des*des),branco=cai*smoothstep(rasga,rasga+.30,fio*.62+a*.38)*mix(.35,.92,des); // em cima quase vidro; embaixo se desfaz em branco
+        branco=max(branco,(1.-cai)*k.y*smoothstep(.42,.80,n(vec2(x*12.,t*7.))*.55+n(vec2(x*27.,t*13.))*.2+k.y*.35)*.9); float bo=abs(x-.5)*2.; branco=max(branco,cai*smoothstep(.66,.95,bo+(a-.5)*.3)*(.25+.45*fio));
+        float brilho=pow(max(dot(R,normalize(vec3(.5,.62,-.42))),0.),90.)*1.6+cai*smoothstep(.56,.80,a)*.17+cai*smoothstep(.62,.85,fio)*.07; vec3 cor; float al=1.-smoothstep(.80,1.,bo+(a-.5)*.42*(.35+cai)); if(w.y<uPoco.x+.07) al*=smoothstep(uPoco.y+.70,uPoco.y+1.,w.z);
+      #ifdef RICA
+        vec3 m=(viewMatrix*vec4(M-N,0.)).xyz; vec2 q=clamp(tela+m.xy*mix(.030,.060,cai)/(1.+dist*.16),vec2(.002),vec2(.998)); if(texture2D(tProf,q).r<gl_FragCoord.z) q=tela; vec3 f=texture2D(tCor,q).rgb*mix(vec3(.74,.84,.82),vec3(.66,.80,.80),cai)+vec3(.006,.022,.024)*(1.+cai); // a pedra atrás, molhada e dobrada
+        cor=mix(f,ceu,fr*.8)+vec3(1.,.93,.78)*brilho; cor=mix(cor,vec3(.80,.90,.92),branco); cor=mix(cor,vec3(.823,.686,.468),1.-exp(-pow(dist*.0088,2.)));
+      #else
+        cor=mix(vec3(.10,.22,.22),ceu,.25+fr*.6)+brilho; cor=mix(cor,vec3(.80,.90,.92),branco); al*=mix(mix(.34,.42,cai)+fr*.5,.92,branco);
+      #endif
+        if(al<.02) discard; gl_FragColor=vec4(cor*al,al);
+      #ifndef RICA
+        gl_FragColor.rgb/=al;\n${FIM} gl_FragColor.rgb*=al;
+      #endif
+      }` });
+  const m = new T.Mesh(g, cria(null)); m.position.copy(c); m.renderOrder = 1; m.userData = { solto: 1, alcance: 60, criaRica: cria }; const noEspelho = new T.Mesh(g, m.material); noEspelho.position.copy(c); noEspelho.userData.solto = 1; noEspelho.layers.set(CAMADA.espelho); return [m, noEspelho];
+}

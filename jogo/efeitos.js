@@ -2,7 +2,7 @@
 // oclusão de ambiente, luz volumétrica, água com reflexo e refração, bloom, foco, desfoque de movimento e cor.
 import * as T from 'three';
 import { ajustes } from './ajustes.js';
-export const CAMADA = { caixas: 1, miudos: 2, agua: 3 };
+export const CAMADA = { caixas: 1, miudos: 2, agua: 3, espelho: 4 };
 const VS = 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }';
 const RUIDO = 'float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }';
 export function criaEfeitos(render) {
@@ -40,16 +40,28 @@ export function criaEfeitos(render) {
       T_(v);
     #endif
     #ifdef AGUA
-      vec4 w=texture2D(tAgua,v); x=mix(x,w.rgb,w.a);
+      vec4 w=texture2D(tAgua,v); x=x*(1.-w.a)+w.rgb;
     #endif
     #ifdef MOVE
-      if(uMov>0.){ vec4 a=mAnt*iV*vec4(p,1.); vec2 m=(v-(a.xy/a.w*.5+.5))*uMov*smoothstep(uPerto+.4,uPerto+1.6,d); float c=length(m); m*=min(1.,.035/max(c,1e-5)); if(c>.0006){ float g=ign(gl_FragCoord.xy); vec3 s=x; for(int i=0;i<6;i++) s+=texture2D(tCor,v-m*((float(i)+g)/6.-.5)).rgb; x=s/7.; } }
+      if(uMov>0.){ vec4 a=mAnt*iV*vec4(p,1.); vec2 m=(v-(a.xy/a.w*.5+.5))*uMov*smoothstep(uPerto+.4,uPerto+1.6,d); float c=length(m); m*=min(1.,.016/max(c,1e-5)); if(c>.0006){ float g=ign(gl_FragCoord.xy); vec3 s=x; for(int i=0;i<6;i++){ vec2 q=v-m*((float(i)+g)/6.-.5); vec3 k=texture2D(tCor,q).rgb;
+      #ifdef AGUA
+        vec4 y=texture2D(tAgua,q); k=k*(1.-y.a)+y.rgb; // sem isto a água sumia quando a tela girava
+      #endif
+        s+=k; } x=s/7.; } }
     #endif
     #ifdef OCLUI
-      float o=(texture2D(tAo,v+eAo*vec2(-1.,-.5)).r+texture2D(tAo,v+eAo*vec2(.5,-1.)).r+texture2D(tAo,v+eAo*vec2(1.,.5)).r+texture2D(tAo,v+eAo*vec2(-.5,1.)).r)*.25; o=mix(1.,o,exp(-uNeb*uNeb*d*d)); /* o que a névoa já escondeu não ganha sombra */ x*=mix(vec3(.30,.27,.34),vec3(1.),o);
+      float o=(texture2D(tAo,v+eAo*vec2(-1.,-.5)).r+texture2D(tAo,v+eAo*vec2(.5,-1.)).r+texture2D(tAo,v+eAo*vec2(1.,.5)).r+texture2D(tAo,v+eAo*vec2(-.5,1.)).r)*.25; o=mix(1.,o,exp(-uNeb*uNeb*d*d));
+      #ifdef AGUA
+        o=mix(o,1.,w.a*.7);
+      #endif
+      /* o que a névoa já escondeu não ganha sombra */ x*=mix(vec3(.30,.27,.34),vec3(1.),o);
     #endif
     #ifdef FOCO
-      float f=smoothstep(uLonge.x,uLonge.y,d)*.85; f=max(f,uCine*max(smoothstep(uFoco+.5,uFoco+3.2,d),smoothstep(uFoco*.62,uFoco*.3,d))); x=mix(x,texture2D(tFoc,v).rgb,f);
+      float f=smoothstep(uLonge.x,uLonge.y,d)*.85; f=max(f,uCine*max(smoothstep(uFoco+.5,uFoco+3.2,d),smoothstep(uFoco*.62,uFoco*.3,d))); vec3 fo=texture2D(tFoc,v).rgb;
+      #ifdef AGUA
+        fo=fo*(1.-w.a)+w.rgb;
+      #endif
+      x=mix(x,fo,f);
     #endif
     #ifdef VOLUME
       { float V=texture2D(tVol,v).r; x*=1.-.24*smoothstep(8.,55.,d)*(1.-min(1.,V*5.)); x+=uSolC*V*1.35; } // na sombra a névoa escurece; no raio, acende
@@ -69,29 +81,29 @@ export function criaEfeitos(render) {
   const tam = new T.Vector2(), passa = (m, para) => { q.material = m; render.setRenderTarget(para); render.render(cena, camQ); }, embaca = (a, b, e = 1) => { borra.uniforms.a.value = a.texture; borra.uniforms.e.value.set(e / a.width, 0); passa(borra, b); borra.uniforms.a.value = b.texture; borra.uniforms.e.value.set(0, e / a.height); passa(borra, a); };
 
   // ---------- reflexo planar: a cena vista por uma câmera de cabeça para baixo ----------
-  const camE = new T.PerspectiveCamera(), mEsp = new T.Matrix4(), pl = new T.Plane(), P4 = new T.Vector4(), Q4 = new T.Vector4(), n = new T.Vector3(), o = new T.Vector3(), a = new T.Vector3(); let vezE = 0;
-  function reflete(c, cam, y) {
-    const w = Math.max(2, rt.width >> 1), h = Math.max(2, rt.height >> 1); if (espelho.width !== w || espelho.height !== h) { espelho.setSize(w, h); vezE = 0; } if (vezE++ % 2) return;
+  const camE = new T.PerspectiveCamera(), mEsp = new T.Matrix4(); camE.layers.enable(CAMADA.espelho); const pl = new T.Plane(), P4 = new T.Vector4(), Q4 = new T.Vector4(), n = new T.Vector3(), o = new T.Vector3(), a = new T.Vector3(); let vezE = 0;
+  function reflete(c, cam, y, cada = 2) {
+    const w = Math.max(2, rt.width >> 1), h = Math.max(2, rt.height >> 1); if (espelho.width !== w || espelho.height !== h) { espelho.setSize(w, h); vezE = 0; } if (vezE++ % cada) return;
     cam.updateMatrixWorld(); o.setFromMatrixPosition(cam.matrixWorld); a.set(0, 0, -1).applyQuaternion(cam.quaternion).add(o); camE.position.set(o.x, 2 * y - o.y, o.z); a.y = 2 * y - a.y; camE.up.set(0, 1, 0).applyQuaternion(cam.quaternion).reflect(n.set(0, 1, 0)); camE.lookAt(a); camE.near = cam.near; camE.far = cam.far; camE.updateMatrixWorld(); camE.projectionMatrix.copy(cam.projectionMatrix);
     mEsp.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(camE.projectionMatrix).multiply(camE.matrixWorldInverse);
     pl.setFromNormalAndCoplanarPoint(n.set(0, 1, 0), a.set(0, y - .04, 0)).applyMatrix4(camE.matrixWorldInverse); P4.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant); const e = camE.projectionMatrix.elements; Q4.set((Math.sign(P4.x) + e[8]) / e[0], (Math.sign(P4.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); P4.multiplyScalar(2 / P4.dot(Q4)); e[2] = P4.x; e[6] = P4.y; e[10] = P4.z + 1; e[14] = P4.w; camE.projectionMatrixInverse.copy(camE.projectionMatrix).invert();
     const S = render.shadowMap, x = S.autoUpdate, y0 = S.needsUpdate; S.autoUpdate = S.needsUpdate = false; render.setRenderTarget(espelho); render.clear(); render.render(c, camE); S.autoUpdate = x; S.needsUpdate = y0;
   }
-  const agua = { tCor: com.tCor, tProf: com.tProf, tEsp: { value: espelho.texture }, mEsp: { value: mEsp }, uEsp: { value: 0 }, iP: com.iP, iV: com.iV, px: com.px };
-  const vista = new T.Frustum(), mAnt = new T.Matrix4(), VP = new T.Matrix4(); let corte = true, chave = '';
+  const agua = { tCor: com.tCor, tProf: com.tProf, tEsp: { value: espelho.texture }, mEsp: { value: mEsp }, iP: com.iP, iV: com.iV, px: com.px };
+  const vista = new T.Frustum(), mAnt = new T.Matrix4(), VP = new T.Matrix4(); let corte = true, chave = '', ultE = null, seca = false; const soAgua = new T.Scene(), aVista = m => { for (let p = m; p; p = p.parent) if (!p.visible) return false; return true; }; soAgua.matrixWorldAutoUpdate = false; // só as águas à vista, sem percorrer o mundo de novo
   return { rt, agua, camadas: { vo, ao }, nivel: 2, corta() { corte = true; },
     // op: { aguas: [malhas], sol, foco, cine, perto, frio, dt, raio: cor da luz no ar, para: folha onde desenhar em vez da tela }
     desenha(c, cam, op) {
-      const N = this.nivel, bom = ajustes.imagem === 'alta' && ajustes.efeitos === 'completos' ? 2 : 0; if (rt.samples !== bom) { rt.samples = bom; rt.dispose(); } render.getDrawingBufferSize(tam); const w = tam.x, h = tam.y; if (rt.width !== w || rt.height !== h) { rt.setSize(w, h); rAgua.setSize(w, h); ao.setSize(w >> 1, h >> 1); for (const r of [q0, q1, b0, b1, vo, vt]) r.setSize(w >> 2, h >> 2); for (const r of [c0, c1]) r.setSize(w >> 4, h >> 4); com.px.value.set(1 / w, 1 / h); u.eAo.value.set(2 / w, 2 / h); corte = true; }
-      cam.updateMatrixWorld(); VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); vista.setFromProjectionMatrix(VP); const S = render.shadowMap, molha = N && op.aguas?.filter(m => vista.intersectsObject(m) && cam.position.distanceTo(o.setFromMatrixPosition(m.matrixWorld)) < m.userData.alcance) || [], funda = molha.find(m => m.userData.espelho), vol = N > 1 && op.sol?.shadow.map, foca = N && ajustes.foco !== false, move = N && ajustes.borrao !== false && op.dt > 0;
-      cam.layers.disable(CAMADA.agua); agua.uEsp.value = 0; if (funda && ajustes.reflexo !== false && N > 1 && cam.position.distanceTo(funda.position) < 78) { reflete(c, cam, funda.position.y); agua.uEsp.value = 1; }
+      const N = this.nivel, bom = ajustes.imagem === 'alta' && ajustes.efeitos === 'completos' ? 2 : 0; if (rt.samples !== bom) { rt.samples = bom; rt.dispose(); } render.getDrawingBufferSize(tam); const w = tam.x, h = tam.y; if (rt.width !== w || rt.height !== h) { rt.setSize(w, h); rAgua.setSize(w, h); seca = false; ao.setSize(w >> 1, h >> 1); for (const r of [q0, q1, b0, b1, vo, vt]) r.setSize(w >> 2, h >> 2); for (const r of [c0, c1]) r.setSize(w >> 4, h >> 4); com.px.value.set(1 / w, 1 / h); u.eAo.value.set(2 / w, 2 / h); corte = true; }
+      cam.updateMatrixWorld(); VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); vista.setFromProjectionMatrix(VP); const S = render.shadowMap, molha = N && op.aguas?.filter(m => aVista(m) && vista.intersectsObject(m) && cam.position.distanceTo(o.setFromMatrixPosition(m.matrixWorld)) < m.userData.alcance) || [], funda = molha.filter(m => m.userData.espelho && cam.position.distanceTo(o.setFromMatrixPosition(m.matrixWorld)) < m.userData.espelho).sort((p, q) => cam.position.distanceToSquared(o.setFromMatrixPosition(p.matrixWorld)) - cam.position.distanceToSquared(o.setFromMatrixPosition(q.matrixWorld)))[0], vol = N > 1 && op.sol?.shadow.map, foca = N && ajustes.foco !== false, move = N && ajustes.borrao !== false && op.dt > 0;
+      cam.layers.disable(CAMADA.agua); const espelha = funda && ajustes.reflexo !== false && N > 1; for (const m of molha) if (m.material.uniforms.uEsp) m.material.uniforms.uEsp.value = espelha && m === funda ? Math.min(1, (m.userData.espelho - cam.position.distanceTo(o.setFromMatrixPosition(m.matrixWorld))) / m.userData.espelho * 4) : 0; if (espelha) reflete(c, cam, o.setFromMatrixPosition(funda.matrixWorld).y, funda.userData.queda ? 3 : 2); if (funda !== ultE) { ultE = funda; vezE = 0; }
       render.setRenderTarget(rt); render.render(c, cam); com.iP.value.copy(cam.projectionMatrixInverse); com.iV.value.copy(cam.matrixWorld); com.uT.value = op.t || 0;
       const auto = S.autoUpdate; S.autoUpdate = false; const limpa = render.autoClear;
-      if (molha.length) { cam.layers.set(CAMADA.agua); render.setRenderTarget(rAgua); render.setClearColor(0, 0); render.clear(); render.setClearColor(0, 1); const bg = c.background; c.background = null; render.autoClear = false; render.render(c, cam); render.autoClear = limpa; c.background = bg; cam.layers.set(0); cam.layers.enable(CAMADA.caixas); cam.layers.enable(CAMADA.miudos); }
+      if (!molha.length && op.aguas && N && !seca) { seca = true; render.setRenderTarget(rAgua); render.setClearColor(0, 0); render.clear(); render.setClearColor(0, 1); } if (molha.length) { seca = false; cam.layers.set(CAMADA.agua); render.setRenderTarget(rAgua); render.setClearColor(0, 0); render.clear(); render.setClearColor(0, 1); soAgua.children = molha; render.autoClear = false; render.render(soAgua, cam); render.autoClear = limpa; cam.layers.set(0); cam.layers.enable(CAMADA.caixas); cam.layers.enable(CAMADA.miudos); }
       if (N > 1) { oclui.uniforms.uP.value = cam.projectionMatrix.elements[5] * .5; oclui.uniforms.uP2.value = h / w; passa(oclui, ao); }
       if (N) { reduz.uniforms.a.value = rt.texture; reduz.uniforms.e.value.set(1 / w, 1 / h); passa(reduz, q0); claro.uniforms.a.value = q0.texture; passa(claro, b0); reduz.uniforms.a.value = b0.texture; reduz.uniforms.e.value.set(1 / b0.width, 1 / b0.height); passa(reduz, c0); embaca(b0, b1); embaca(c0, c1, 1.25); if (foca) embaca(q0, q1, .9); }
       if (vol) { raios.uniforms.tSom.value = op.sol.shadow.map.texture; raios.uniforms.mS.value.copy(op.sol.shadow.matrix); raios.uniforms.uSol.value.copy(op.sol.position).sub(op.sol.target.position).normalize(); passa(raios, vo); embaca(vo, vt); }
-      const D = { ...(!bom && { LISO: 1 }), ...(N ? { BLOOM: 1, COR: 1 } : {}), ...(molha.length && { AGUA: 1 }), ...(N > 1 && { OCLUI: 1 }), ...(vol && { VOLUME: 1 }), ...(foca && { FOCO: 1 }), ...(move && { MOVE: 1 }) }, k = Object.keys(D).join(); if (k !== chave) { chave = k; fim.defines = D; fim.needsUpdate = true; }
+      const D = { ...(!bom && { LISO: 1 }), ...(N ? { BLOOM: 1, COR: 1 } : {}), ...(N && op.aguas && { AGUA: 1 }), ...(N > 1 && { OCLUI: 1 }), ...(vol && { VOLUME: 1 }), ...(foca && { FOCO: 1 }), ...(move && { MOVE: 1 }) }, k = Object.keys(D).join(); if (k !== chave) { chave = k; fim.defines = D; fim.needsUpdate = true; }
       if (corte) mAnt.copy(VP); corte = false; u.mAnt.value.copy(mAnt); mAnt.copy(VP); u.uMov.value = move ? Math.min(1, .010 / Math.max(op.dt, .004)) : 0; u.uFoco.value = op.foco; u.uCine.value = op.cine || 0; u.uPerto.value = op.perto; u.uFrio.value = op.frio || 0; u.uSat.value = op.sat ?? 1; u.uNeb.value = op.neblina || 0; if (op.raio) u.uSolC.value.copy(op.raio); else u.uSolC.value.set('#ffdc9c'); u.uLonge.value.set(...(op.longe || [38, 150]));
       passa(fim, op.para || null); render.setRenderTarget(null); S.autoUpdate = auto; },
     dorme() { for (const r of [rt, rAgua, q0, q1, b0, b1, c0, c1, vo, vt, ao, espelho]) r.setSize(4, 4); } };
