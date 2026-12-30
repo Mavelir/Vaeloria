@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CASAS, S, dado, ruido, altura, noCaminho, emCasa } from './terreno.js';
 import { PATAMARES, ESCADAS, LAGUINHO, RIACHO, DEGRAU, dentro, naEscada, noRiacho, cheio } from './morro.js';
 import { tela, madeira, texArvore, texChao, brilho, pinta, amassa, copa, funde } from './pintura.js';
+import { feitoDe } from './superficies.js';
 import { U, vida } from './blocos.js';
 import { CAMADA } from '../efeitos.js';
 import { malha, pano, ripa, galho, espiral } from './formas.js';
@@ -12,19 +13,16 @@ import { criaCasas } from './casas.js';
 import { criaFeira, BARRACAS, LOJAS } from './feira.js';
 const r = dado(2024), entre = (a, b) => a + r() * (b - a), V3 = (...a) => new T.Vector3(...a), C = new T.Color(), C2 = new T.Color(), Y = V3(0, 1, 0), TAU = Math.PI * 2;
 const FIM = '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
-export const TELHAS = { agua: '#3c9488', musgo: '#74923c', petroleo: '#2f6f80' };
+export const TELHAS = { agua: '#5f9a8e', musgo: '#93a262', petroleo: '#5c8794' };
 
 export function criaVilarejo(X) {
   const { cena, parte, peca, solido, observa, m, pousos, janelas, chamines, cogumelo, casaNoControle } = X, std = (cor, o) => new T.MeshStandardMaterial({ color: cor, roughness: .85, ...o }), DS = T.DoubleSide;
-  const mTelha = {}, telhado = (cor, enf) => mTelha[cor + enf] ||= std('#fff', { side: DS, roughness: .8, map: tela(512, (x, t) => {
-    const a = new T.Color(TELHAS[cor]), hsl = a.getHSL({}); x.fillStyle = TELHAS[cor]; x.fillRect(0, 0, t, t); for (let j = 13; j >= 0; j--) for (let i = -1; i < 13; i++) { const X0 = i * t / 12 + (j % 2) * t / 24, Y0 = j * t / 13.2; x.fillStyle = `hsl(${hsl.h * 360 + r() * 16 - 8} ${hsl.s * 88 + r() * 14}% ${(hsl.l * 100 + 7) * (.8 + r() * .34) + (1 - j / 14) * 5}%)`; x.beginPath(); x.moveTo(X0, Y0 - 34); x.lineTo(X0, Y0 + 22); x.quadraticCurveTo(X0 + t / 24, Y0 + 50, X0 + t / 12, Y0 + 22); x.lineTo(X0 + t / 12, Y0 - 34); x.fill(); x.strokeStyle = 'rgba(8,30,32,.42)'; x.lineWidth = 2.5; x.beginPath(); x.moveTo(X0, Y0 + 22); x.quadraticCurveTo(X0 + t / 24, Y0 + 50, X0 + t / 12, Y0 + 22); x.stroke(); }
-    const faixa = (y, h) => { x.fillStyle = enf; x.fillRect(0, y, t, h); x.fillStyle = 'rgba(60,20,8,.35)'; x.fillRect(0, y, t, 4); x.fillRect(0, y + h - 5, t, 5); x.strokeStyle = '#f0c766'; x.lineWidth = 4; x.beginPath(); for (let i = 0; i <= 16; i++) x.lineTo(i * t / 16, y + (i % 2 ? h - 14 : 14)); x.stroke(); x.fillStyle = '#f7dc93'; for (let i = 0; i < 16; i++) { x.beginPath(); x.arc((i + .5) * t / 16, y + h / 2, 3.2, 0, 7); x.fill(); } }; faixa(t - 74, 52); x.fillStyle = 'rgba(20,40,40,.25)'; x.fillRect(0, t - 22, t, 22); }, [1, 1]) });
-  const texTab = tela(512, (x, t) => { for (let i = 0; i < 9; i++) { const l = t / 9; x.fillStyle = `hsl(${17 + r() * 7} ${42 + r() * 10}% ${25 + r() * 9}%)`; x.fillRect(i * l, 0, l, t); for (let k = 0; k < 16; k++) { x.strokeStyle = r() > .4 ? 'rgba(30,12,5,.28)' : 'rgba(255,190,120,.10)'; x.lineWidth = 1 + r() * 2.4; const a = i * l + r() * l; x.beginPath(); x.moveTo(a, 0); x.bezierCurveTo(a + r() * 10 - 5, t * .3, a + r() * 10 - 5, t * .6, a, t); x.stroke(); } x.fillStyle = 'rgba(18,7,3,.75)'; x.fillRect(i * l, 0, 3, t); } }, [1, 1]);
-  const mParede = std('#fff', { map: texTab, side: DS }), mReboco = std('#ecd9b0', { roughness: 1, side: DS }), mViga = madeira('#7c4a2c'), mLaje = std('#dad7cd', { map: m.mPedra.map, roughness: 1 }), mDeck = madeira('#c78656'), mPano = std('#fff', { vertexColors: true, side: DS, roughness: .9 }), mLuz = std('#ffcf7a', { emissive: '#ff9a35', emissiveIntensity: 1.7 }), mEnf = {}, enfeite = c => mEnf[c] ||= std(c, { roughness: .65 }), mPorta = X.mPorta, mPet = ['#ff9ec4', '#ffd75e', '#ffffff'].map(c => std(c));
+  const mTelha = {}, telhado = cor => mTelha[cor] ||= feitoDe('telha', TELHAS[cor] || cor, { side: DS });
+  const mParede = feitoDe('tabuas', '#c48a62', { side: DS }), mReboco = feitoDe('reboco', '#fff0d2', { side: DS }), mViga = feitoDe('viga', '#9a6a48'), mLaje = feitoDe('laje', '#e4ddcd'), mDeck = feitoDe('viga', '#c39a72'), mMuro = feitoDe('muro', '#fff3de', { side: DS }), mBarril = feitoDe('tabuas', '#c08a5a'), mPano = std('#fff', { vertexColors: true, side: DS, roughness: .9 }), mLuz = std('#ffcf7a', { emissive: '#ff9a35', emissiveIntensity: 1.7 }), mEnf = {}, enfeite = c => mEnf[c] ||= feitoDe('viga', new T.Color(c).lerp(new T.Color('#b98a62'), .35).multiplyScalar(1.25)), mPorta = X.mPorta, mPet = ['#ff9ec4', '#ffd75e', '#ffffff'].map(c => std(c));
   const arcoP = (w, h, d) => { const s = new T.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h - w / 2); s.absarc(0, h - w / 2, w / 2, 0, Math.PI); return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); };
   const lanterna = (x, y, z, pai, e = 1) => { peca(new T.CylinderGeometry(.075 * e, .06 * e, .2 * e, 6), mLuz, x, y, z, pai, false); peca(new T.ConeGeometry(.12 * e, .1 * e, 6), m.mOuro, x, y + .15 * e, z, pai, false); peca(new T.CylinderGeometry(.075 * e, .05 * e, .04 * e, 6), m.mOuro, x, y - .12 * e, z, pai, false); peca(new T.CylinderGeometry(.008, .008, .2 * e, 4), m.mOuro, x, y + .28 * e, z, pai, false); };
 
-  const K = { std, telhado, mParede, mReboco, mViga, mLaje, mDeck, mPano, mLuz, enfeite, mPorta, mPet, lanterna, arcoP };
+  const K = { std, telhado, mMuro, mBarril, mParede, mReboco, mViga, mLaje, mDeck, mPano, mLuz, enfeite, mPorta, mPet, lanterna, arcoP };
 
   // ---------- rochas dos patamares, com a grama caindo por cima ----------
   const tChao = texChao(), mRocha = std('#fff', { vertexColors: true, map: tChao, roughness: 1 }), hera = [], margem = [];

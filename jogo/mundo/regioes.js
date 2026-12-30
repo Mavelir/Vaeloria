@@ -3,6 +3,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AGUA, RAIO_LAGO, LUGARES, CASAS, CIRCULO, LAGO, COGUMELOS, RUINAS, VALE, sorte, ruido, altura, noCaminho } from './terreno.js';
 import { tela, texCasca, madeira, brilho, pinta, amassa, funde } from './pintura.js';
+import { feitoDe } from './superficies.js';
 import { U, BLOCO } from './blocos.js';
 import { criaVilarejo } from './vilarejo.js';
 
@@ -25,7 +26,7 @@ export function criaRegioes(cena, oclusao) {
   parte('cogumelos', 130, k => { const l = COGUMELOS, h = altura(l.x, l.z); [[.6, 5.4, 1.1, 1.25], [1.1, 4.8, 2.1, 1.2], [1.65, 4.3, 3.1, 1.15], [2.28, 3.8, 4.1, 1.15], [3, 3.3, 5, 1.1]].forEach(([a, d, s, r], i) => cogumelo(k, l.x + Math.cos(a) * d, l.z + Math.sin(a) * d, r, h + s, ['#a5763f', '#7d4a4c', '#93432f', '#a5763f', '#7d4a4c'][i])); cogumelo(k, l.x, l.z, 2.1, h + 5.9, '#8a3524'); l.topo = h + 5.9; for (const [x, z, r] of [[-7, -5, .5], [-8, -4, .35], [6, 7, .7], [-5, 8, .6], [8, -3, .45], [2, 9.5, .55]]) cogumelo(k, l.x + x, l.z + z, r, altura(l.x + x, l.z + z) + r * 1.5, '#93432f'); observa('cogumelos', 'Olhar para cima', l.x, h + 1.4, l.z, 3.4); observa('topo', 'Olhar a vista', l.x, l.topo + 1, l.z, 2.2); });
 
   // vilarejo
-  const mPorta = [madeira('#9a6639'), madeira('#568749')];
+  const mPorta = [feitoDe('tabuas', '#b98458'), feitoDe('tabuas', '#7d9468')];
   const { portaCasa, bilhete, mPoco, podeFlor } = criaVilarejo({ cena, parte, peca, solido, observa, pousos, janelas, chamines, cogumelo, mPorta, aguas, m: { mPedra, mTab, mPare, mVid, mOuro, mVerde, mLar, mCor, mCri }, longe: (k, alcance) => distantes.push([k, alcance]), casaNoControle(g, n) { g.updateMatrixWorld(true); const cx = new T.Box3().setFromObject(g).expandByScalar(.3); partes.push({ g, n, alcance: 175, c: cx.getCenter(new T.Vector3()), v: oclusao.vigia(g, cx, 11) }); } });
   parte('praca', 120, k => {
     const lajes = tela(512, (x, t) => { x.fillStyle = '#6d6a5e'; x.fillRect(0, 0, t, t); for (const [a, b, n] of [[0, 58, 6], [62, 112, 13], [116, 164, 19], [168, 212, 25], [216, 254, 30]]) for (let i = 0; i < n; i++) { const g = 6.283 / n, w = (i + (a % 7) * .1) * g + sorte() * .04, v = 142 + sorte() * 52 | 0, f = 3 / (b || 1); x.fillStyle = `rgb(${v + 8},${v + 3},${v - 10})`; x.beginPath(); x.arc(256, 256, b - sorte() * 3, w + f, w + g - f); x.arc(256, 256, a + 1 + sorte() * 2, w + g - f, w + f, true); x.closePath(); x.fill(); x.strokeStyle = 'rgba(255,250,225,.22)'; x.lineWidth = 2; x.stroke(); } for (let i = 0; i < 900; i++) { x.fillStyle = sorte() > .5 ? 'rgba(40,40,30,.12)' : 'rgba(255,250,230,.10)'; x.fillRect(sorte() * t, sorte() * t, 1 + sorte() * 4, 1 + sorte() * 3); } for (let i = 0; i < 60; i++) { const a = sorte() * 6.283, d = 150 + sorte() * 100; x.fillStyle = 'rgba(92,122,52,.28)'; x.beginPath(); x.ellipse(256 + Math.cos(a) * d, 256 + Math.sin(a) * d, 6 + sorte() * 12, 4 + sorte() * 7, a, 0, 7); x.fill(); } });
