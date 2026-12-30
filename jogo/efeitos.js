@@ -27,8 +27,12 @@ export function criaEfeitos(render) {
     void main(){ vec3 p=daTela(v,texture2D(tProf,v).r); vec3 o=iV[3].xyz,d=mat3(iV)*p; float l=length(d); d/=l; l=min(l,34.); float s=0.,g=ign(gl_FragCoord.xy); for(int i=0;i<12;i++){ float k=(float(i)+g)/12.; vec3 w=o+d*l*k*k; vec4 c=mS*vec4(w,1.); vec3 u=c.xyz/c.w; float a=1.; if(all(greaterThan(u.xy,vec2(.01)))&&all(lessThan(u.xy,vec2(.99)))&&u.z<1.) a=step(u.z-.003,unpackRGBAToDepth(texture2D(tSom,u.xy))); s+=a*k*exp(-max(0.,w.y-1.)*.07); }
       float c=dot(d,uSol),f=.02+.13*pow(max(0.,c*.5+.5),3.)+1.05*pow(max(0.,c),7.); s/=6.; gl_FragColor=vec4(s*s*(1.6-.6*s)*l/34.*f); }`);
   // a passada final
-  const u = { ...com, tBri: { value: b0.texture }, tBr2: { value: c0.texture }, tFoc: { value: q0.texture }, tAo: { value: ao.texture }, tVol: { value: vo.texture }, tAgua: { value: rAgua.texture }, eAo: { value: new T.Vector2() }, uFoco: { value: 4 }, uLonge: { value: new T.Vector2(30, 120) }, uCine: { value: 0 }, mAnt: { value: new T.Matrix4() }, uMov: { value: 0 }, uPerto: { value: 4 }, uFrio: { value: 0 }, uSat: { value: 1 }, uNeb: { value: 0 }, uSolC: { value: new T.Color('#ffdc9c') } };
-  const fim = mk(u, `varying vec2 v; uniform sampler2D tCor,tBri,tBr2,tFoc,tAo,tVol,tAgua; ${LUGAR} uniform vec2 eAo,uLonge,px; uniform float uFoco,uCine,uMov,uPerto,uFrio,uT,uSat,uNeb; uniform mat4 mAnt; uniform vec3 uSolC; ${RUIDO}
+  const u = { ...com, tBri: { value: b0.texture }, tBr2: { value: c0.texture }, tFoc: { value: q0.texture }, tAo: { value: ao.texture }, tVol: { value: vo.texture }, tAgua: { value: rAgua.texture }, eAo: { value: new T.Vector2() }, uFoco: { value: 4 }, uLonge: { value: new T.Vector2(30, 120) }, uCine: { value: 0 }, mAnt: { value: new T.Matrix4() }, uMov: { value: 0 }, uPerto: { value: 4 }, uFrio: { value: 0 }, uSat: { value: 1 }, uNeb: { value: 0 }, uRaio: { value: 1.35 }, uSolC: { value: new T.Color('#ffdc9c') } };
+  const fim = mk(u, `
+    #ifdef SAIDA
+    #include <tonemapping_pars_fragment>
+    #endif
+    varying vec2 v; uniform sampler2D tCor,tBri,tBr2,tFoc,tAo,tVol,tAgua; ${LUGAR} uniform vec2 eAo,uLonge,px; uniform float uFoco,uCine,uMov,uPerto,uFrio,uT,uSat,uNeb,uRaio; uniform mat4 mAnt; uniform vec3 uSolC; ${RUIDO}
     // bordas suaves: procura a direção do degrau e mistura ao longo dela
     float lu(vec3 c){ float l=dot(c,vec3(.3,.6,.1)); return l/(1.+l); } vec3 T_(vec2 u){ return texture2D(tCor,u).rgb; }
     vec3 liso(vec2 u){ vec3 m=T_(u); float M=lu(m),a=lu(T_(u+px*vec2(-1.,-1.))),b=lu(T_(u+px*vec2(1.,-1.))),c=lu(T_(u+px*vec2(-1.,1.))),e=lu(T_(u+px)),mi=min(M,min(min(a,b),min(c,e))),ma=max(M,max(max(a,b),max(c,e))); if(ma-mi<max(.018,ma*.09)) return m;
@@ -57,14 +61,14 @@ export function criaEfeitos(render) {
       /* o que a névoa já escondeu não ganha sombra */ x*=mix(vec3(.30,.27,.34),vec3(1.),o);
     #endif
     #ifdef FOCO
-      float f=smoothstep(uLonge.x,uLonge.y,d)*.85; f=max(f,uCine*max(smoothstep(uFoco+.5,uFoco+3.2,d),smoothstep(uFoco*.62,uFoco*.3,d))); vec3 fo=texture2D(tFoc,v).rgb;
+      float f=smoothstep(uLonge.x,uLonge.y,d)*.5; f=max(f,uCine*max(smoothstep(uFoco+.5,uFoco+3.2,d),smoothstep(uFoco*.62,uFoco*.3,d))); vec3 fo=texture2D(tFoc,v).rgb;
       #ifdef AGUA
         fo=fo*(1.-w.a)+w.rgb;
       #endif
       x=mix(x,fo,f);
     #endif
     #ifdef VOLUME
-      { float V=texture2D(tVol,v).r; x*=1.-.24*smoothstep(8.,55.,d)*(1.-min(1.,V*5.)); x+=uSolC*V*1.35; } // na sombra a névoa escurece; no raio, acende
+      { float V=texture2D(tVol,v).r; x*=1.-.16*smoothstep(8.,55.,d)*(1.-min(1.,V*5.)); x+=uSolC*V*uRaio; } // na sombra a névoa escurece; no raio, acende
     #endif
     #ifdef BLOOM
       x+=texture2D(tBri,v).rgb*.20+texture2D(tBr2,v).rgb*.34;
@@ -75,9 +79,18 @@ export function criaEfeitos(render) {
       vec2 b=v-.5; x*=1.-smoothstep(.16,.62,dot(b,b)*1.35)*.32;
     #endif
       gl_FragColor=vec4(x,1.);
+    #ifdef SAIDA
+      gl_FragColor=sRGBTransferOETF(vec4(ACESFilmicToneMapping(gl_FragColor.rgb),1.));
+    #else
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
+    #endif
       gl_FragColor.rgb+=(ign(gl_FragCoord.xy+fract(uT)*37.)-.5)*.008; }`);
+  // imagem final: amplia com curva suave até o tamanho real da tela e realça o contorno sem criar halo
+  const saida = new T.WebGLRenderTarget(4, 4, { depthBuffer: false }), nitido = mk({ a: { value: saida.texture }, t: { value: new T.Vector2() }, forca: { value: .165 } }, `varying vec2 v; uniform sampler2D a; uniform vec2 t; uniform float forca; vec3 P(vec2 u){ return texture2D(a,u).rgb; }
+    void main(){ vec2 s=v*t,b=floor(s-.5)+.5,f=s-b,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),w12=w1+w2,p0=(b-1.)/t,p3=(b+2.)/t,p12=(b+w2/w12)/t; float k=w12.x*w0.y+w0.x*w12.y+w12.x*w12.y+w3.x*w12.y+w12.x*w3.y;
+      vec3 c=(P(vec2(p12.x,p0.y))*(w12.x*w0.y)+P(vec2(p0.x,p12.y))*(w0.x*w12.y)+P(p12)*(w12.x*w12.y)+P(vec2(p3.x,p12.y))*(w3.x*w12.y)+P(vec2(p12.x,p3.y))*(w12.x*w3.y))/k;
+      vec2 e=1./t; vec3 n=P(v+vec2(0.,e.y)),q=P(v-vec2(0.,e.y)),l=P(v+vec2(e.x,0.)),o=P(v-vec2(e.x,0.)),mi=min(c,min(min(n,q),min(l,o))),ma=max(c,max(max(n,q),max(l,o))),m=sqrt(clamp(min(mi,1.-ma)/max(ma,vec3(.004)),0.,1.))*-forca; c=clamp((c+(n+q+l+o)*m)/(1.+4.*m),mi*.92,min(vec3(1.),ma*1.06)); gl_FragColor=vec4(c,1.); }`); nitido.toneMapped = false;
   const tam = new T.Vector2(), passa = (m, para) => { q.material = m; render.setRenderTarget(para); render.render(cena, camQ); }, embaca = (a, b, e = 1) => { borra.uniforms.a.value = a.texture; borra.uniforms.e.value.set(e / a.width, 0); passa(borra, b); borra.uniforms.a.value = b.texture; borra.uniforms.e.value.set(0, e / a.height); passa(borra, a); };
 
   // ---------- reflexo planar: a cena vista por uma câmera de cabeça para baixo ----------
@@ -90,23 +103,23 @@ export function criaEfeitos(render) {
     const S = render.shadowMap, x = S.autoUpdate, y0 = S.needsUpdate; S.autoUpdate = S.needsUpdate = false; render.setRenderTarget(espelho); render.clear(); render.render(c, camE); S.autoUpdate = x; S.needsUpdate = y0;
   }
   const agua = { tCor: com.tCor, tProf: com.tProf, tEsp: { value: espelho.texture }, mEsp: { value: mEsp }, iP: com.iP, iV: com.iV, px: com.px };
-  const vista = new T.Frustum(), mAnt = new T.Matrix4(), VP = new T.Matrix4(); let corte = true, chave = '', ultE = null, seca = false; const soAgua = new T.Scene(), aVista = m => { for (let p = m; p; p = p.parent) if (!p.visible) return false; return true; }; soAgua.matrixWorldAutoUpdate = false; // só as águas à vista, sem percorrer o mundo de novo
-  return { rt, agua, camadas: { vo, ao }, nivel: 2, corta() { corte = true; },
+  const vista = new T.Frustum(), mAnt = new T.Matrix4(), VP = new T.Matrix4(); let vezS1 = false, corte = true, chave = '', ultE = null, seca = false; const soAgua = new T.Scene(), aVista = m => { for (let p = m; p; p = p.parent) if (!p.visible) return false; return true; }; soAgua.matrixWorldAutoUpdate = false; // só as águas à vista, sem percorrer o mundo de novo
+  return { rt, agua, camadas: { vo, ao }, nivel: 2, escala: 1, corta() { corte = true; },
     // op: { aguas: [malhas], sol, foco, cine, perto, frio, dt, raio: cor da luz no ar, para: folha onde desenhar em vez da tela }
     desenha(c, cam, op) {
-      const N = this.nivel, bom = ajustes.imagem === 'alta' && ajustes.efeitos === 'completos' ? 2 : 0; if (rt.samples !== bom) { rt.samples = bom; rt.dispose(); } render.getDrawingBufferSize(tam); const w = tam.x, h = tam.y; if (rt.width !== w || rt.height !== h) { rt.setSize(w, h); rAgua.setSize(w, h); seca = false; ao.setSize(w >> 1, h >> 1); for (const r of [q0, q1, b0, b1, vo, vt]) r.setSize(w >> 2, h >> 2); for (const r of [c0, c1]) r.setSize(w >> 4, h >> 4); com.px.value.set(1 / w, 1 / h); u.eAo.value.set(2 / w, 2 / h); corte = true; }
+      const N = this.nivel, bom = ajustes.imagem === 'alta' && ajustes.efeitos === 'completos' ? 2 : 0; if (rt.samples !== bom) { rt.samples = bom; rt.dispose(); } render.getDrawingBufferSize(tam); const k0 = op.para ? 1 : this.escala, w = Math.round(tam.x * k0), h = Math.round(tam.y * k0); if (rt.width !== w || rt.height !== h) { rt.setSize(w, h); rAgua.setSize(w, h); seca = false; ao.setSize(w >> 1, h >> 1); for (const r of [q0, q1, b0, b1, vo, vt]) r.setSize(w >> 2, h >> 2); for (const r of [c0, c1]) r.setSize(w >> 4, h >> 4); com.px.value.set(1 / w, 1 / h); u.eAo.value.set(2 / w, 2 / h); corte = true; }
       cam.updateMatrixWorld(); VP.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); vista.setFromProjectionMatrix(VP); const S = render.shadowMap, molha = N && op.aguas?.filter(m => aVista(m) && vista.intersectsObject(m) && cam.position.distanceTo(o.setFromMatrixPosition(m.matrixWorld)) < m.userData.alcance) || [], funda = molha.filter(m => m.userData.espelho && cam.position.distanceTo(o.setFromMatrixPosition(m.matrixWorld)) < m.userData.espelho).sort((p, q) => cam.position.distanceToSquared(o.setFromMatrixPosition(p.matrixWorld)) - cam.position.distanceToSquared(o.setFromMatrixPosition(q.matrixWorld)))[0], vol = N > 1 && op.sol?.shadow.map, foca = N && ajustes.foco !== false, move = N && ajustes.borrao !== false && op.dt > 0;
       cam.layers.disable(CAMADA.agua); const espelha = funda && ajustes.reflexo !== false && N > 1; for (const m of molha) if (m.material.uniforms.uEsp) m.material.uniforms.uEsp.value = espelha && m === funda ? Math.min(1, (m.userData.espelho - cam.position.distanceTo(o.setFromMatrixPosition(m.matrixWorld))) / m.userData.espelho * 4) : 0; if (espelha) reflete(c, cam, o.setFromMatrixPosition(funda.matrixWorld).y, funda.userData.queda ? 3 : 2); if (funda !== ultE) { ultE = funda; vezE = 0; }
-      render.setRenderTarget(rt); render.render(c, cam); com.iP.value.copy(cam.projectionMatrixInverse); com.iV.value.copy(cam.matrixWorld); com.uT.value = op.t || 0;
+      const S1 = S.autoUpdate; if (op.meiaSombra && S1) { vezS1 = !vezS1; S.autoUpdate = vezS1; } render.setRenderTarget(rt); render.render(c, cam); S.autoUpdate = S1; com.iP.value.copy(cam.projectionMatrixInverse); com.iV.value.copy(cam.matrixWorld); com.uT.value = op.t || 0;
       const auto = S.autoUpdate; S.autoUpdate = false; const limpa = render.autoClear;
       if (!molha.length && op.aguas && N && !seca) { seca = true; render.setRenderTarget(rAgua); render.setClearColor(0, 0); render.clear(); render.setClearColor(0, 1); } if (molha.length) { seca = false; cam.layers.set(CAMADA.agua); render.setRenderTarget(rAgua); render.setClearColor(0, 0); render.clear(); render.setClearColor(0, 1); soAgua.children = molha; render.autoClear = false; render.render(soAgua, cam); render.autoClear = limpa; cam.layers.set(0); cam.layers.enable(CAMADA.caixas); cam.layers.enable(CAMADA.miudos); }
       if (N > 1) { oclui.uniforms.uP.value = cam.projectionMatrix.elements[5] * .5; oclui.uniforms.uP2.value = h / w; passa(oclui, ao); }
       if (N) { reduz.uniforms.a.value = rt.texture; reduz.uniforms.e.value.set(1 / w, 1 / h); passa(reduz, q0); claro.uniforms.a.value = q0.texture; passa(claro, b0); reduz.uniforms.a.value = b0.texture; reduz.uniforms.e.value.set(1 / b0.width, 1 / b0.height); passa(reduz, c0); embaca(b0, b1); embaca(c0, c1, 1.25); if (foca) embaca(q0, q1, .9); }
       if (vol) { raios.uniforms.tSom.value = op.sol.shadow.map.texture; raios.uniforms.mS.value.copy(op.sol.shadow.matrix); raios.uniforms.uSol.value.copy(op.sol.position).sub(op.sol.target.position).normalize(); passa(raios, vo); embaca(vo, vt); }
-      const D = { ...(!bom && { LISO: 1 }), ...(N ? { BLOOM: 1, COR: 1 } : {}), ...(N && op.aguas && { AGUA: 1 }), ...(N > 1 && { OCLUI: 1 }), ...(vol && { VOLUME: 1 }), ...(foca && { FOCO: 1 }), ...(move && { MOVE: 1 }) }, k = Object.keys(D).join(); if (k !== chave) { chave = k; fim.defines = D; fim.needsUpdate = true; }
-      if (corte) mAnt.copy(VP); corte = false; u.mAnt.value.copy(mAnt); mAnt.copy(VP); u.uMov.value = move ? Math.min(1, .010 / Math.max(op.dt, .004)) : 0; u.uFoco.value = op.foco; u.uCine.value = op.cine || 0; u.uPerto.value = op.perto; u.uFrio.value = op.frio || 0; u.uSat.value = op.sat ?? 1; u.uNeb.value = op.neblina || 0; if (op.raio) u.uSolC.value.copy(op.raio); else u.uSolC.value.set('#ffdc9c'); u.uLonge.value.set(...(op.longe || [38, 150]));
-      passa(fim, op.para || null); render.setRenderTarget(null); S.autoUpdate = auto; },
-    dorme() { for (const r of [rt, rAgua, q0, q1, b0, b1, c0, c1, vo, vt, ao, espelho]) r.setSize(4, 4); } };
+      const D = { ...(!op.para && { SAIDA: 1 }), ...(!bom && { LISO: 1 }), ...(N ? { BLOOM: 1, COR: 1 } : {}), ...(N && op.aguas && { AGUA: 1 }), ...(N > 1 && { OCLUI: 1 }), ...(vol && { VOLUME: 1 }), ...(foca && { FOCO: 1 }), ...(move && { MOVE: 1 }) }, k = Object.keys(D).join(); if (k !== chave) { chave = k; fim.defines = D; fim.needsUpdate = true; }
+      if (corte) mAnt.copy(VP); corte = false; u.mAnt.value.copy(mAnt); mAnt.copy(VP); u.uMov.value = move ? Math.min(1, .010 / Math.max(op.dt, .004)) * (op.borra ?? 1) : 0; u.uRaio.value = op.raios ?? 1.35; u.uFoco.value = op.foco; u.uCine.value = op.cine || 0; u.uPerto.value = op.perto; u.uFrio.value = op.frio || 0; u.uSat.value = op.sat ?? 1; u.uNeb.value = op.neblina || 0; if (op.raio) u.uSolC.value.copy(op.raio); else u.uSolC.value.set('#ffdc9c'); u.uLonge.value.set(...(op.longe || [38, 150]));
+      if (op.para) passa(fim, op.para); else { if (saida.width !== w || saida.height !== h) saida.setSize(w, h); passa(fim, saida); nitido.uniforms.t.value.set(w, h); passa(nitido, null); } render.setRenderTarget(null); S.autoUpdate = auto; },
+    dorme() { for (const r of [rt, rAgua, q0, q1, b0, b1, c0, c1, vo, vt, ao, espelho, saida]) r.setSize(4, 4); } };
 }
 
 // ---------- materiais ----------

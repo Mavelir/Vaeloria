@@ -1,0 +1,6 @@
+// o pouquinho do three.js que a escultura usa, para rodar no Node sem instalar nada
+const lin = c => c < .04045 ? c * .0773993808 : ((c + .055) / 1.055) ** 2.4;
+export class Color { constructor(c) { this.r = this.g = this.b = 1; if (c !== undefined) this.set(c); } set(c) { if (typeof c === 'object') return this.copy(c); const n = parseInt(c.slice(1), 16); this.r = lin((n >> 16) / 255); this.g = lin((n >> 8 & 255) / 255); this.b = lin((n & 255) / 255); return this; } copy(c) { this.r = c.r; this.g = c.g; this.b = c.b; return this; } clone() { return new Color(this); } multiplyScalar(s) { this.r *= s; this.g *= s; this.b *= s; return this; } lerp(c, t) { this.r += (c.r - this.r) * t; this.g += (c.g - this.g) * t; this.b += (c.b - this.b) * t; return this; } }
+export class Euler { constructor(x, y, z) { Object.assign(this, { x, y, z }); } }
+export class Matrix4 { makeRotationFromEuler(e) { const { sin, cos } = Math, a = cos(e.x), b = sin(e.x), c = cos(e.y), d = sin(e.y), f = cos(e.z), g = sin(e.z); this.elements = [c * f, a * g + b * f * d, b * g - a * f * d, 0, -c * g, a * f - b * g * d, b * f + a * g * d, 0, d, -b * c, a * c, 0, 0, 0, 0, 1]; return this; } transpose() { const e = this.elements; this.elements = [0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15].map(i => e[i]); return this; } }
+export default {};

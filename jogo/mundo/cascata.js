@@ -69,7 +69,7 @@ export function criaCorrente(pontos, pocoY, pocoZ) {
         else al*=1.-.30*cai*(1.-branco); /* deixa ver a água de trás */ if(w.y<uPoco.x+.07) al*=smoothstep(uPoco.y+.70,uPoco.y+1.,w.z);
       #ifdef RICA
         vec3 m=(viewMatrix*vec4(M-N,0.)).xyz; vec2 q=clamp(tela+m.xy*mix(.030,.060,cai)/(1.+dist*.16),vec2(.002),vec2(.998)); if(texture2D(tProf,q).r<gl_FragCoord.z) q=tela; vec3 f=texture2D(tCor,q).rgb*mix(vec3(.74,.84,.82),vec3(.66,.80,.80),cai)+vec3(.006,.022,.024)*(1.+cai); // a pedra atrás, molhada e dobrada
-        cor=mix(f,ceu,fr*.8)+vec3(1.,.93,.78)*brilho; cor=mix(cor,vec3(.80,.90,.92),branco); cor=mix(cor,vec3(.823,.686,.468),1.-exp(-pow(dist*.0088,2.)));
+        cor=mix(f,ceu,fr*.8)+vec3(1.,.93,.78)*brilho; cor=mix(cor,vec3(.80,.90,.92),branco); cor=mix(cor,vec3(.760,.672,.503),1.-exp(-pow(dist*.0062,2.)));
       #else
         cor=mix(vec3(.10,.22,.22),ceu,.25+fr*.6)+brilho; cor=mix(cor,vec3(.80,.90,.92),branco); al*=mix(mix(.34,.42,cai)+fr*.5,.92,branco);
       #endif

@@ -2,7 +2,7 @@
 // árvores grandes, flores, riacho, vendinha, bandeirolas e lanternas.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CASAS, S, dado, ruido, altura, noCaminho, emCasa } from './terreno.js';
+import { CASAS, S, dado, ruido, altura, noCaminho, emCasa, LOJAS, CASINHAS } from './terreno.js';
 import { PATAMARES, ESCADAS, LAGUINHO, RIACHO, DEGRAU, dentro, naEscada, noRiacho, noFio, cheio } from './morro.js';
 import { tela, madeira, texArvore, brilho, pinta, amassa, copa, funde } from './pintura.js';
 import { feitoDe } from './superficies.js';
@@ -16,7 +16,9 @@ import { flor, matFlor, canteiro } from './flores.js';
 import { matRocha } from './pedras.js';
 import { criaBarranco } from './barranco.js';
 import { rocha } from './plantas.js';
-import { criaFeira, BARRACAS, LOJAS } from './feira.js';
+import { criaFeira } from './feira.js';
+import { criaClareira } from './clareira.js';
+import { matPano } from './tecido.js';
 const r = dado(2024), entre = (a, b) => a + r() * (b - a), V3 = (...a) => new T.Vector3(...a), C = new T.Color(), C2 = new T.Color(), Y = V3(0, 1, 0), TAU = Math.PI * 2;
 const FIM = '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
 export const TELHAS = { agua: '#5f9a8e', musgo: '#93a262', petroleo: '#5c8794' };
@@ -24,7 +26,7 @@ export const TELHAS = { agua: '#5f9a8e', musgo: '#93a262', petroleo: '#5c8794' }
 export function criaVilarejo(X) {
   const { cena, parte, peca, solido, observa, m, pousos, janelas, chamines, cogumelo, casaNoControle } = X, std = (cor, o) => new T.MeshStandardMaterial({ color: cor, roughness: .85, ...o }), DS = T.DoubleSide;
   const mTelha = {}, telhado = cor => mTelha[cor] ||= feitoDe('telha', TELHAS[cor] || cor, { side: DS });
-  const mParede = feitoDe('tabuas', '#c48a62', { side: DS }), mReboco = feitoDe('reboco', '#fff0d2', { side: DS }), mViga = feitoDe('viga', '#9a6a48'), mLaje = feitoDe('laje', '#e4ddcd'), mDeck = feitoDe('viga', '#c39a72'), mMuro = feitoDe('muro', '#fff3de', { side: DS }), mBarril = feitoDe('tabuas', '#c08a5a'), mPano = std('#fff', { vertexColors: true, side: DS, roughness: .9 }), mLuz = std('#ffcf7a', { emissive: '#ff9a35', emissiveIntensity: 1.7 }), mEnf = {}, enfeite = c => mEnf[c] ||= feitoDe('viga', new T.Color(c).lerp(new T.Color('#b98a62'), .35).multiplyScalar(1.25)), mPorta = X.mPorta, mPet = ['#ff9ec4', '#ffd75e', '#ffffff'].map(c => std(c));
+  const mParede = feitoDe('tabuas', '#c48a62', { side: DS }), mReboco = feitoDe('reboco', '#fff0d2', { side: DS }), mViga = feitoDe('viga', '#9a6a48'), mLaje = feitoDe('laje', '#e4ddcd'), mDeck = feitoDe('viga', '#c39a72'), mMuro = feitoDe('muro', '#fff3de', { side: DS }), mBarril = feitoDe('tabuas', '#c08a5a'), mPano = matPano(), mLuz = std('#ffcf7a', { emissive: '#ff9a35', emissiveIntensity: 1.7 }), mEnf = {}, enfeite = c => mEnf[c] ||= feitoDe('viga', new T.Color(c).lerp(new T.Color('#b98a62'), .35).multiplyScalar(1.25)), mPorta = X.mPorta, mPet = ['#ff9ec4', '#ffd75e', '#ffffff'].map(c => std(c));
   const arcoP = (w, h, d) => { const s = new T.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h - w / 2); s.absarc(0, h - w / 2, w / 2, 0, Math.PI); return new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); };
   const lanterna = (x, y, z, pai, e = 1) => { peca(new T.CylinderGeometry(.075 * e, .06 * e, .2 * e, 6), mLuz, x, y, z, pai, false); peca(new T.ConeGeometry(.12 * e, .1 * e, 6), m.mOuro, x, y + .15 * e, z, pai, false); peca(new T.CylinderGeometry(.075 * e, .05 * e, .04 * e, 6), m.mOuro, x, y - .12 * e, z, pai, false); peca(new T.CylinderGeometry(.008, .008, .2 * e, 4), m.mOuro, x, y + .28 * e, z, pai, false); };
 
@@ -55,11 +57,11 @@ export function criaVilarejo(X) {
   const grandes = [[-9.4, 31, 1.15], [9.2, 31.5, 1.2], [-23.6, 15.2, .95], [26.5, 14.2, 1], [-26.6, -8.2, 1.05], [27.2, -6.8, 1], [-17.6, -25.6, 1.1], [18.2, -25.4, 1.12], [10.6, 23.4, .82], [-6.9, 25.2, .8]].filter(([x, z]) => !emCasa(x, z, 3.6)).map(([x, z, e]) => { solido(x, z, .62 * e, 99); return { x, y: altura(x, z) - .22, z, e, g: r() * TAU, cor: C.setHSL(.30 + r() * .13, .34, .78 + r() * .12).getStyle() }; });
   planta(daVila(), matArvore(), grandes, true, 190, 'grandes');
   const bolas = [[0, .55, 0, .72], [.6, .42, .2, .5], [-.55, .45, -.1, .52]], moita = folhagem(bolas, 17, .54, 31)[0];
-  const moitas = [], canteiros = [[], [], [], []], podeFlor = (x, z) => noCaminho(x, z) > .95 && !naEscada(x, z, 1.75) && noRiacho(x, z) > .35 && BARRACAS.every(b => Math.hypot(x - b[0], z - b[1]) > 2.9) && LOJAS.every(b => Math.hypot(x - b[0], z - b[1]) > 3.2) && CASAS.every(c => Math.hypot(x - c.x, z - c.z) > 3.5 * c.e) && Math.hypot(x, z) < 38, poeMoita = (x, z, e = 1) => { if (podeFlor(x, z)) moitas.push({ x, y: altura(x, z) - .05, z, e: e * entre(.75, 1.2), g: r() * TAU, cor: ['#dba0b4', '#b7a2cc', '#f1e8e2', '#c9728a'][(ruido(x * .16, z * .16 + 5) * 7.9 | 0) % 4] }); };
+  const moitas = [], canteiros = [[], [], [], []], podeFlor = (x, z) => noCaminho(x, z) > .95 && !naEscada(x, z, 1.75) && noRiacho(x, z) > .35 && LOJAS.concat(CASINHAS).every(b => Math.hypot(x - b[0], z - b[1]) > b[3] + .3) && CASAS.every(c => Math.hypot(x - c.x, z - c.z) > 3.5 * c.e) && Math.hypot(x, z) < 38, poeMoita = (x, z, e = 1) => { if (podeFlor(x, z)) moitas.push({ x, y: altura(x, z) - .05, z, e: e * entre(.75, 1.2), g: r() * TAU, cor: ['#dba0b4', '#b7a2cc', '#f1e8e2', '#c9728a'][(ruido(x * .16, z * .16 + 5) * 7.9 | 0) % 4] }); };
   const poeFlor = (t, x, z, e = 1) => { if (podeFlor(x, z)) canteiros[t].push({ x, y: altura(x, z) - .03, z, e: e * entre(.75, 1.2), g: r() * TAU, cor: C.setHSL(0, 0, entre(.85, 1)).getStyle() }); };
   margem.forEach((a, i) => { const s = ruido(a.L * .2, a.qi * 11 + 6), t = Math.min(3, ruido(a.L * .13 + 7, a.qi * 5) * 4 | 0); if (i % 5 === 0 && s > .42) poeMoita(a.x + a.mx * 1.35, a.z + a.mz * 1.35); if (i % 7 === 3 && s < .56) poeMoita(a.x - a.mx * 1.15, a.z - a.mz * 1.15, .8); if (r() < .62) { const o = r() < .5 ? entre(.95, 1.7) : -entre(.6, 1.6); poeFlor(t, a.x + a.mx * o + entre(-.2, .2), a.z + a.mz * o + entre(-.2, .2)); } });
   for (const c of CASAS) { const gi = Math.atan2(-c.x, -c.z), P = (x, z) => [c.x + (Math.cos(gi) * x + Math.sin(gi) * z) * c.e, c.z + (-Math.sin(gi) * x + Math.cos(gi) * z) * c.e]; for (const s of [-1, 1]) { poeMoita(...P(s * (c.forma === 'longa' ? 4.3 : 3), 3), 1.05); for (let i = 0; i < 5; i++) poeFlor(r() * 4 | 0, ...P(s * (entre(2.5, 3.5) + (c.forma === 'longa' ? .9 : 0)), entre(3.3, 5))); } }
-  for (const [x, z] of LOJAS) { const gi = Math.atan2(-x, -z), P = (a, b) => [x + Math.cos(gi) * a + Math.sin(gi) * b, z - Math.sin(gi) * a + Math.cos(gi) * b]; for (const s of [-1, 1]) for (let i = 0; i < 4; i++) poeFlor(r() * 4 | 0, ...P(s * entre(2.8, 3.6), entre(1, 2.6))); }
+  for (const [x, z] of LOJAS.concat(CASINHAS)) { const gi = Math.atan2(-x, -z), P = (a, b) => [x + Math.cos(gi) * a + Math.sin(gi) * b, z - Math.sin(gi) * a + Math.cos(gi) * b]; for (const s of [-1, 1]) for (let i = 0; i < 4; i++) poeFlor(r() * 4 | 0, ...P(s * entre(2.8, 3.6), entre(1, 2.6))); }
   planta(moita, matArvore({ lod: [0, 80] }, false), moitas.map(a => ({ ...a, cor: '#c3e6bd' })), true, 88, 'moitas'); semeia('ramo', moitas, 'cachos', { vento: .05, topo: 1.01 }, [bolas], 11);
   { // hera pendurada nas rochas
     for (let i = 0; i < 20; i++) for (let k = 0; k < 5; k++) r(); // mantém o sorteio do resto do vilarejo
@@ -84,7 +86,7 @@ export function criaVilarejo(X) {
   }, 16);
 
   // ---------- feirinha e lojinhas ----------
-  criaFeira(X, K);
+  criaFeira(X, K); criaClareira(X, K);
 
   // ---------- postes com flâmula, estandartes, cercas e varais de bandeirinhas ----------
   const tFlam = tela(128, (x, t) => { x.fillStyle = '#b5302c'; x.fillRect(0, 0, t, t); x.strokeStyle = '#f0c766'; x.lineWidth = 9; x.beginPath(); x.moveTo(5, 5); x.lineTo(t - 5, 5); x.lineTo(t / 2, t - 8); x.closePath(); x.stroke(); x.lineWidth = 5; x.beginPath(); for (let i = 0; i < 40; i++) { const a = i * .28, q = 21 - i * .47; x.lineTo(64 + Math.cos(a) * q, 42 + Math.sin(a) * q); } x.stroke(); }), mFlam = std('#fff', { map: tFlam, side: DS });

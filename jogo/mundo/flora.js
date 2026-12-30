@@ -21,6 +21,8 @@ export const FLORA = {
   cogumelos: { plantas: [['samambaia', 170, 3, 20, .8, 1.5, .4], ['sinos', 90, 3, 19, .8, 1.3, .25], ['moitaSinos', 14, 9, 20, .8, 1.2, .9]], pedras: [[k => P.rocha(k, { tons: MUSGOSA, musgo: 1.1, cortes: 15, tam: [1, .85, .9], gasta: .07, liquen: .5 }), 20, 8, 20, .25, 1.35, 1], [k => P.laje(k, MUSGOSA, 1), 8, 4, 16, .8, 1.2, .9, 'deita']] },
   // lugar seco e antigo: lírios rubros, flor-de-brasa e pedra avermelhada
   ruinas: { plantas: [['capimSeco', 120, 2.5, 21, .8, 1.4, .25], ['lirioRubro', 54, 3, 20, .8, 1.25, .35], ['brasa', 34, 3, 18, .8, 1.3, .5]], pedras: [[k => P.rocha(k, { tons: k % 2 ? QUENTE : RUBRA, musgo: 0, cortes: 17, liquen: .25 }), 24, 6, 21, .2, 1.05, .9], [k => P.laje(k, ['#7c776b', '#a29a89'], .35), 14, 3, 17, .8, 1.4, .9, 'deita'], [k => P.cascalho(k, ['#8a7a68', '#a08c73', '#6e665c']), 14, 3, 18, .8, 1.5, .8, 'deita']] },
+  // clareira da feirinha: mata baixa em volta, flores na beirada
+  feira: { plantas: [['samambaia', 90, 11.5, 19, .8, 1.4, .4], ['margaridas', 60, 10.5, 18, .8, 1.25, .3], ['campo', 50, 10.5, 18, .8, 1.2, .3], ['hibisco', 8, 12, 18, .9, 1.3, 1]], pedras: [[k => P.rocha(k, { tons: MUSGOSA, musgo: .9, cortes: 13, gasta: .06, liquen: .4 }), 12, 11.5, 19, .25, .9, .8]] },
   // frio e quieto: flores pálidas, árvores sem folhas e pedra escura em pontas
   vale: { arvores: [[() => P.arvoreSeca(3), 7], [() => P.arvoreSeca(8), 6]], plantas: [['lilas', 26, 3, 20, .7, 1.25, .8], ['roxa', 90, 2.5, 21, .8, 1.3, .3]], pedras: [[k => P.rocha(k, { tons: NOITE, musgo: 0, cortes: 15 }), 24, 4, 22, .2, 1, .9], [k => P.rocha(k, { tons: NOITE, musgo: 0, cortes: 9, tam: [.55, 1.7, .5], aponta: .62, gasta: .1 }), 14, 6, 21, .6, 1.3, .9, 'pe']] },
 };

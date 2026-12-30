@@ -16,7 +16,7 @@ const PESOS = (() => { const n = PINOS.length, N = n + 3, M = Array.from({ lengt
 export const naPintura = (x, z) => { const n = PINOS.length; let u = PESOS[n][0] + PESOS[n + 1][0] * x / 100 + PESOS[n + 2][0] * z / 100, v = PESOS[n][1] + PESOS[n + 1][1] * x / 100 + PESOS[n + 2][1] * z / 100; for (let i = 0; i < n; i++) { const k = U(((x - PINOS[i][0]) ** 2 + (z - PINOS[i][1]) ** 2) / 1e4); u += PESOS[i][0] * k; v += PESOS[i][1] * k; } return [u, v]; };
 // onde ela está e para onde olha, nas medidas do mapa que estiver aberto
 export const noMapa = s => { if (s.casa) return s; const [x, z] = naPintura(s.x, s.z), [a, b] = naPintura(s.x + Math.sin(s.giro) * 2, s.z + Math.cos(s.giro) * 2); return { ...s, x, z, giro: Math.atan2(a - x, b - z) }; };
-const SITIO = Object.fromEntries(LUGARES.map(l => [l.id, naPintura(l.x, l.z)])), PLACAS = { vila: [672, 512], circulo: [344, 372], vale: [671, 268], cogumelos: [385, 656], lago: [1003, 386], ruinas: [1007, 638] };
+const SITIO = Object.fromEntries(LUGARES.map(l => [l.id, naPintura(l.x, l.z)])), PLACAS = { vila: [672, 512], circulo: [344, 372], vale: [671, 268], cogumelos: [385, 656], lago: [1003, 386], ruinas: [1007, 638], feira: [838, 322] };
 const CAMINHOS = [[2, 1, 0], [5, 4, 3], [8, 7, 6], [10, 9], [13, 12, 11]].map(l => { const p = l.slice().reverse().flatMap(i => { const [a, b, x, z] = TRILHAS[i]; return Array.from({ length: 8 }, (_, k) => naPintura(a + (x - a) * k / 8, b + (z - b) * k / 8)); }); const [, , x, z] = TRILHAS[l[0]]; p.push(naPintura(x, z)); const d = [0]; for (let i = 1; i < p.length; i++) d.push(d[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); return { p, d, total: d.at(-1) }; });
 
 // névoa sobre os lugares que ela ainda não achou
