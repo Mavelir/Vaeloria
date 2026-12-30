@@ -3,13 +3,14 @@ import * as T from 'three';
 import { criaColetas } from './coletas.js';
 import { AGUA, LIMITE, LUGARES, sorte, altura } from './terreno.js';
 import { brilho } from './pintura.js';
-import { U, Oclusao, criaBlocos, criaGrama } from './blocos.js';
+import { U, Oclusao, criaBlocos } from './blocos.js';
+import { criaGrama } from './grama.js';
 import { criaRegioes } from './regioes.js';
 import { degrau } from './morro.js';
 import { criaVivos } from './vivos.js';
 import { criaFlora } from './flora.js';
 export function criaMundo(render) {
-  const cena = new T.Scene(), oclusao = new Oclusao(render, cena), reg = criaRegioes(cena, oclusao), blocos = criaBlocos(cena, oclusao, reg.mPedra), grama = criaGrama(cena);
+  const cena = new T.Scene(), oclusao = new Oclusao(render, cena), reg = criaRegioes(cena, oclusao), blocos = criaBlocos(cena, oclusao, reg.mPedra), grama = criaGrama(cena, U);
   const ceu = new T.Mesh(new T.SphereGeometry(300, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { a: { value: new T.Color('#3f86c4') }, b: { value: new T.Color('#ffdfae') }, uT: U.uT }, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader: 'varying vec3 d; uniform vec3 a,b; uniform float uT; float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);} void main(){ vec3 v=normalize(d); float y=max(v.y,0.); vec3 c=mix(b,a,pow(y,.55)); vec2 p=v.xz/(y+.18)*1.6+uT*.01; float q=n(p)*.55+n(p*2.1)*.3+n(p*4.3)*.15; c=mix(c,mix(b,vec3(1.),.55),smoothstep(.5,.78,q)*smoothstep(.03,.25,y)*.75); c=mix(vec3(.823,.687,.468),c,smoothstep(.06,.34,y)); /* perto do horizonte o céu é a própria névoa: a serra some nela */ c+=pow(max(dot(v,normalize(vec3(.5,.62,-.42))),0.),90.)*vec3(1.,.85,.55)*.8; gl_FragColor=vec4(c,1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })); ceu.frustumCulled = false; ceu.renderOrder = -1; cena.add(ceu);
   cena.fog = new T.FogExp2('#ead8b6', .0088); cena.add(new T.HemisphereLight('#d6e4ff', '#8a8656', 1.75)); const sol = new T.DirectionalLight('#ffe0ac', 3), dir = new T.Vector3(.5, .62, -.42).multiplyScalar(60); sol.castShadow = true; sol.shadow.mapSize.set(1536, 1536); Object.assign(sol.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 110 }); sol.shadow.bias = -.0005; sol.shadow.normalBias = .05; cena.add(sol, sol.target);
@@ -24,7 +25,7 @@ export function criaMundo(render) {
     tapa(x, y, z) { if (y < altura(x, z) + .22) return true; for (const s of perto(x, z)) if (s.r > .5 && y < s.top && y > s.base && Math.hypot(x - s.x, z - s.z) < s.r + .15) return true; return false; },
     funda: (x, z) => altura(x, z) < AGUA - .75,
     prepara(p) { blocos.anima(p, p, 999); },
-    anima(dt, t, p, olho) { coletas.anima(t, p); U.uT.value = t; U.uJog.value.copy(p); U.uOlho.value.copy(olho); ceu.position.set(p.x, 0, p.z); oclusao.anima(olho); blocos.anima(p, olho); tapadas = reg.anima(dt, t, olho); flora.anima(olho); const q = 48 / 1536; sol.target.position.set(Math.round(p.x / q) * q, Math.round(p.y / q) * q, Math.round(p.z / q) * q); sol.position.copy(sol.target.position).add(dir);
+    anima(dt, t, p, olho) { coletas.anima(t, p); U.uT.value = t; U.uJog.value.copy(p); grama.anima(dt, p); U.uOlho.value.copy(olho); ceu.position.set(p.x, 0, p.z); oclusao.anima(olho); blocos.anima(p, olho); tapadas = reg.anima(dt, t, olho); flora.anima(olho); const q = 48 / 1536; sol.target.position.set(Math.round(p.x / q) * q, Math.round(p.y / q) * q, Math.round(p.z / q) * q); sol.position.copy(sol.target.position).add(dir);
       vivos.anima(dt, t, p, Math.hypot(p.x - ant.x, p.z - ant.z) / Math.max(dt, .001), olho); ant.copy(p); vagas.material.opacity = .55 + Math.sin(t * 2.2) * .25; vagas.position.y = Math.sin(t * .6) * .25; },
     estat: () => ({ blocosVivos: blocos.estat.vivos, blocosTapados: blocos.estat.tapados, partesTapadas: tapadas }) };
 }

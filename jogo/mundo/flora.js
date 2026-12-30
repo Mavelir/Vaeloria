@@ -2,7 +2,8 @@
 import * as T from 'three';
 import { LUGARES, RESERVA, TRILHAS, AGUA, dado, ruido, altura, noCaminho, ocupa } from './terreno.js';
 import { naEscada } from './morro.js';
-import { vida } from './blocos.js';
+import { vida, U } from './blocos.js';
+import { soltasAVista } from './grama.js';
 import { CAMADA } from '../efeitos.js';
 import { texPedra } from '../abertura/bosque.js';
 import * as P from './plantas.js';
@@ -44,6 +45,6 @@ export function criaFlora(cena, { podeFlor, solidos, itens }) {
   // folhas secas, gravetos e folhas caindo: acompanham a personagem e só aparecem onde há mata
   const solto = (geo, n, op, tons, tam) => { const g = new T.InstancedBufferGeometry(); g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); const a = new Float32Array(n * 4), c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a.set([r() * 46, r() * 46, entre(...tam), r() * 6.28], i * 4); C.set(tons[r() * tons.length | 0]).multiplyScalar(entre(.7, 1.1)); c.set([C.r, C.g, C.b], i * 3); } g.setAttribute('aG', new T.InstancedBufferAttribute(a, 4)); g.setAttribute('aC', new T.InstancedBufferAttribute(c, 3)); g.instanceCount = n; const m = new T.Mesh(g, vida(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .9 }), op)); m.frustumCulled = false; m.receiveShadow = true; m.layers.set(CAMADA.miudos); cena.add(m); return m; };
   const OUTONO = ['#8a5a2c', '#6d4526', '#a07a3c', '#7d6a34', '#5f4a2c', '#93502c'], folha = P.folhaSeca();
-  const chao = [solto(folha, 7000, { solta: 'chao', folha: 1 }, OUTONO, [.45, 1]), solto(P.galhinho(), 340, { solta: 'galho' }, ['#5b4632', '#6d5740', '#4b3a2b'], [.35, 1.05]), solto(folha, 130, { solta: 'cai', folha: 1 }, [...OUTONO, '#7f8a42', '#a38f48'], [.55, .95])];
+  const chao = [solto(folha, 7000, { solta: 'chao', folha: 1 }, OUTONO, [.45, 1]), solto(P.galhinho(), 340, { solta: 'galho' }, ['#5b4632', '#6d5740', '#4b3a2b'], [.35, 1.05]), solto(folha, 130, { solta: 'cai', folha: 1 }, [...OUTONO, '#7f8a42', '#a38f48'], [.55, .95])]; for (const m of chao.slice(0, 2)) soltasAVista(cena, m, U.uJog.value);
   return { grupos, chao, anima(olho) { for (const [k, a] of grupos) k.visible = k.boundingSphere.center.distanceTo(olho) - k.boundingSphere.radius < a; }, perto(x, z, s) { const i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const l = cestos.get(i + a + ',' + (j + b)); if (l) s.push(...l); } return s; } };
 }
