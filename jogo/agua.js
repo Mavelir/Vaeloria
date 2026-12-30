@@ -20,6 +20,6 @@ export const aguaRica = (u, { onda = 1, queda = null, clara = 1 } = {}) => new T
       x=mix(x,ceu,fr); x+=pow(max(dot(R,normalize(vec3(.5,.62,-.42))),0.),420.)*vec3(1.,.88,.66)*2.2*smoothstep(.52,.80,r(w.xz*21.+uTempo*1.3)); /* sol em faíscas, sem clarão */
       float es=${queda ? '.22' : '1.'}*smoothstep(${queda ? '.07' : '.26'},.02,prof+(r(w.xz*5.+uTempo*.3)-.5)*.16)*(.45+.55*r(w.xz*9.-uTempo*.4));
     #ifdef QUEDA
-      float dq=pe(w.xz); if(dq<1.7){ vec2 fo=normalize(w.xz-uQueda.xz+vec2(0.,.001)); float co=smoothstep(1.55,.0,dq+(r(w.xz*3.+uTempo*.7)-.5)*.7),c1=cel(w.xz*8.-fo*uTempo*1.1),c2=cel(w.xz*17.-fo*uTempo*1.7+3.),re=smoothstep(.22,.62,c1)*.6+smoothstep(.2,.6,c2)*.4; es=max(es,smoothstep(1.-co,1.32-co,re*.62+co*.42)); } /* espuma: cheia no pé da queda, rendada ao se afastar */
+      float dq=pe(w.xz); if(dq<1.7){ vec2 fo=normalize(w.xz-uQueda.xz+vec2(0.,.001)); float co=smoothstep(1.45,.0,dq+(r(w.xz*3.+uTempo*.7)-.5)*.8+.10*sin(dq*9.-uTempo*4.6+r(w.xz*2.)*5.))*.90,c1=cel(w.xz*8.-fo*uTempo*1.1),c2=cel(w.xz*17.-fo*uTempo*1.7+3.),re=smoothstep(.22,.62,c1)*.6+smoothstep(.2,.6,c2)*.4; es=max(es,smoothstep(1.-co,1.32-co,re*.62+co*.42)); } /* espuma: cheia no pé da queda, rendada ao se afastar */
     #endif
-      x=mix(x,vec3(.74,.82,.82)*(.66+.36*r(w.xz*13.-uTempo*.9)+.10*r(w.xz*37.+uTempo)),es*.72); float ne=1.-exp(-pow(dist*.0062,2.)); x=mix(x,vec3(.760,.672,.503),ne); float al=smoothstep(0.,.05,prof); gl_FragColor=vec4(x*al,al); }` });
+      x=mix(x,vec3(.74,.82,.82)*(.66+.36*r(w.xz*13.-uTempo*.9)+.10*r(w.xz*37.+uTempo)),es*mix(.50,.74,r(w.xz*6.-uTempo*.8))); float ne=1.-exp(-pow(dist*.0062,2.)); x=mix(x,vec3(.760,.672,.503),ne); float al=smoothstep(0.,.05,prof); gl_FragColor=vec4(x*al,al); }` });

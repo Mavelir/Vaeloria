@@ -8,10 +8,12 @@ import { tela, texCasca, madeira, brilho, pinta, amassa, funde } from './pintura
 import { feitoDe } from './superficies.js';
 import { U, BLOCO } from './blocos.js';
 import { matRocha } from './pedras.js';
+import { lampiao, CRISTAL_X, CRISTAL_Y } from './lampiao.js';
 import { criaVilarejo } from './vilarejo.js';
 
 export function criaRegioes(cena, oclusao) {
-  const mapa = new Map(), assentos = [], itens = [], partes = [], chamines = [], janelas = [], pousos = [], halos = [], nevoa = [], distantes = [], aguas = [];
+  const luz = new T.PointLight('#a4eedd', 0, 7.5, 1.15); luz.dona = null; cena.add(luz);
+  const mapa = new Map(), assentos = [], itens = [], partes = [], chamines = [], janelas = [], pousos = [], halos = [], nevoa = [], distantes = [], aguas = [], luzes = [];
   const solido = (x, z, r, top, base = -9) => { const s = { x, z, r, top, base }; for (let i = Math.floor((x - r - 4) / BLOCO); i <= Math.floor((x + r + 4) / BLOCO); i++) for (let j = Math.floor((z - r - 4) / BLOCO); j <= Math.floor((z + r + 4) / BLOCO); j++) { const k = i + ',' + j; (mapa.get(k) || mapa.set(k, []).get(k)).push(s); } };
   const observa = (id, nome, x, y, z, raio) => itens.push({ id, nome, p: new T.Vector3(x, y, z), raio });
   const std = (cor, o) => new T.MeshStandardMaterial({ color: cor, roughness: .85, ...o }), V = l => l.map(p => new T.Vector2(...p));
@@ -22,7 +24,7 @@ export function criaRegioes(cena, oclusao) {
   const parte = (nome, alcance, f, perto) => { const g = new T.Group(); g.name = nome; f(g); funde(g); cena.add(g); g.updateMatrixWorld(true); const cx = new T.Box3().setFromObject(g).expandByScalar(.4); partes.push({ g, alcance, c: cx.getCenter(new T.Vector3()), v: oclusao.vigia(g, cx, perto || 14) }); return g; };
 
   parte('placa', 45, k => { const g = new T.Group(), px = 5, pz = -4.6; g.position.set(px, altura(px, pz), pz); k.add(g); peca(new T.CylinderGeometry(.08, .12, 3, 8), mTab, 0, 1.45, 0, g); solido(px, pz, .3, 9); LUGARES.slice(1).forEach((l, i) => { const sorte = i > 4 ? dado(5 + i) : sorteio; const t = tela(512, (x, w, h) => { x.fillStyle = '#9a6d42'; x.fillRect(0, 0, w, h); for (let q = 0; q < 16; q++) { x.fillStyle = 'rgba(50,28,12,.14)'; x.fillRect(0, sorte() * h, w, 2 + sorte() * 4); } x.fillStyle = '#2c1809'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 54px Cinzel, Georgia, serif'; x.fillText(l.nome, w / 2, h / 2 + 3, 470); }, null, 96), m = std('#fff', { map: t }), b = new T.Group(); b.position.y = 2.78 - i * .36; b.rotation.y = Math.atan2(l.x - px, l.z - pz) - Math.PI / 2; g.add(b); peca(new T.BoxGeometry(1.5, .28, .05), [mTab, mTab, mTab, mTab, m, m], .62, 0, 0, b); peca(new T.CylinderGeometry(.198, .198, .049, 4).rotateX(1.571), mTab, 1.37, 0, 0, b); }); observa('placa', 'Ler a placa', px, g.position.y + 2, pz, 2.3); });
-  for (const [x, z] of [[8, 2.4], [-6.9, 2.1], [2.4, -13], [-7.6, -6.4], [16.4, 9.6], [-14.2, 12.4], [18.5, -11], [-17.4, -10.4], [2.6, -27], [62, 40], [-50, 42], [-56, -38], [16, -72]]) parte('lampiao', 80, k => { const y = altura(x, z), g = new T.Group(); g.position.set(x, y, z); g.rotation.y = sorte() * 6; k.add(g); peca(new T.TubeGeometry(new T.CatmullRomCurve3([[0, -.2, 0], [.05, 1.2, 0], [-.05, 2.3, 0], [.2, 2.85, 0], [.6, 2.8, 0], [.68, 2.55, 0]].map(p => new T.Vector3(...p))), 18, .06, 6), mTab, 0, 0, 0, g); peca(new T.OctahedronGeometry(.13).scale(1, 1.7, 1), mCri, .68, 2.3, 0, g, false); halo('#5fe8d0', 1.2, .68, 2.3, 0, g); solido(x, z, .22, 99); });
+  for (const [x, z] of [[8, 2.4], [-6.9, 2.1], [2.4, -13], [-7.6, -6.4], [16.4, 9.6], [-14.2, 12.4], [18.5, -11], [-17.4, -10.4], [2.6, -27], [62, 40], [-50, 42], [-56, -38], [16, -72]]) parte('lampiao', 80, k => { const y = altura(x, z), g = new T.Group(); g.position.set(x, y, z); g.rotation.y = sorte() * 6; k.add(g); lampiao(g, { peca, halo, mOuro, mPedra }); g.updateMatrixWorld(true); luzes.push(g.localToWorld(new T.Vector3(CRISTAL_X, CRISTAL_Y, 0))); solido(x, z, .22, 99); });
 
   // cogumelos gigantes: o chapéu serve de degrau
   // pele do cogumelo: fibras finas, poros e verrugas claras em relevo; por baixo (e no pé), lamelas. A transparência do desenho marca onde a verruga é creme
@@ -59,6 +61,8 @@ export function criaRegioes(cena, oclusao) {
   for (const a of assentos) pousos.push({ x: a.x + a.eixo[0] * .5, y: a.y + a.h, z: a.z + a.eixo[1] * .5 }); pousos.push({ x: 5, y: altura(5, -4.6) + 2.95, z: -4.6 });
   return { podeFlor, aguas, chamines, janelas, pousos, itens, assentos, partes, bilhete, portaCasa, mPedra, perto(x, z, s) { const l = mapa.get(Math.floor(x / BLOCO) + ',' + Math.floor(z / BLOCO)); if (l) s.push(...l); return s; },
     anima(dt, t, olho) {
+      // uma luz só, que mora no cristal mais perto e se apaga antes de mudar de poste
+      { let k = null, m = 26; for (const q of luzes) { const d = q.distanceTo(olho); if (d < m) { m = d; k = q; } } const quer = k && luz.dona === k ? 1.7 * (.93 + .07 * Math.sin(t * 1.3 + k.x * 1.7 + k.z)) : 0; luz.intensity += (quer - luz.intensity) * Math.min(1, dt * 5); if (k && luz.dona !== k && luz.intensity < .03) { luz.dona = k; luz.position.copy(k); } }
       let tap = 0; for (const [k, a] of distantes) k.visible = k.boundingSphere.center.distanceTo(olho) < a + 24; for (const p of partes) { const d = p.c.distanceTo(olho), longe = d > p.alcance; p.v.ligado = !longe; p.g.visible = !longe && !p.v.tapado; tap += !longe && p.v.tapado; if (p.n) { const l = d > (p.longe ? 44 : 48); p.longe = l; p.n[0].visible = !l; p.n[1].visible = l; } }
       mVid.forEach((m, i) => { m.emissiveIntensity = .82 + Math.sin(t * 2.1 + i * 2) * .06 + Math.sin(t * 6.7 + i * 5) * .04 + Math.sin(t * 13 + i) * .025; });
       halos.forEach(([h, o], i) => { h.material.opacity = o * (.8 + Math.sin(t * 1.4 + i) * .2); }); nevoa.forEach((s, i) => { s.position.x += Math.sin(t * .2 + i) * dt * .25; }); return tap; } };
