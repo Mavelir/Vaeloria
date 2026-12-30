@@ -21,7 +21,7 @@ function criaFumaca(cena, chamines) {
     fragmentShader: `uniform sampler2D m; varying vec2 u; varying float k,a; void main(){ vec4 t=texture2D(m,u); if(a<.004) discard; gl_FragColor=vec4(mix(vec3(.60,.52,.45),vec3(.93,.87,.78),smoothstep(0.,.45,k))*(.72+.28*t.r),t.a*a);\n${FIM}}` }));
 }
 const criaClarao = (cena, janelas) => placas(cena, janelas.map((p, i) => [p.x, p.y, p.z, i * 1.7]), new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uT: U.uT, m: { value: brilho } },
-  vertexShader: 'attribute vec4 aB; uniform float uT; varying vec2 u; varying float a; void main(){ vec4 v=viewMatrix*vec4(aB.xyz,1.); v.xy+=position.xy*1.75; u=uv; a=(.30+.05*sin(uT*2.3+aB.w)+.03*sin(uT*7.1+aB.w*3.))*(1.-smoothstep(45.,80.,-v.z)); gl_Position=projectionMatrix*v; }', fragmentShader: `uniform sampler2D m; varying vec2 u; varying float a; void main(){ gl_FragColor=vec4(vec3(1.,.62,.22)*a,texture2D(m,u).a);\n${FIM}}` }));
+  vertexShader: 'attribute vec4 aB; uniform float uT; varying vec2 u; varying float a; void main(){ vec4 v=viewMatrix*vec4(aB.xyz,1.); v.xy+=position.xy*1.75; u=uv; a=(.30+.05*sin(uT*2.3+aB.w)+.03*sin(uT*7.1+aB.w*3.))*(1.-smoothstep(45.,80.,-v.z))*smoothstep(1.2,5.5,-v.z); gl_Position=projectionMatrix*v; }', fragmentShader: `uniform sampler2D m; varying vec2 u; varying float a; void main(){ gl_FragColor=vec4(vec3(1.,.62,.22)*a,texture2D(m,u).a);\n${FIM}}` }));
 
 // instâncias com asas: aV = [ângulo da batida, asa fechada, cabeça baixa]
 function comAsas(cena, g, n, nome) {
@@ -84,5 +84,5 @@ function criaNevoa(cena, quedas) { const l = []; for (const [x, y, z] of quedas)
 export function criaVivos(cena, reg, blocos) {
   const l = [], livre = (x, z) => { l.length = 0; blocos.perto(x, z, l); return !reg.perto(x, z, l).some(s => s.base < 0 && Math.hypot(x - s.x, z - s.z) < s.r + .35); };
   criaFumaca(cena, reg.chamines); criaClarao(cena, reg.janelas); criaPo(cena); criaFolhas(cena); criaNevoa(cena, [[-4.45, .6, 10], [-5, 2.75, 16.2]]); const aves = criaPassaros(cena, reg.pousos, livre), coelhos = criaCoelhos(cena, livre), bor = criaBorboletas(cena);
-  return { aves, coelhos, anima(dt, t, jog, vel, olho) { aves.anima(dt, t, jog, vel, olho); coelhos.anima(dt, t, jog, vel, olho); bor.anima(dt, t, jog, olho); } };
+  return { aves, coelhos, acordou: [], anima(dt, t, jog, vel, olho) { aves.anima(dt, t, jog, vel, olho); coelhos.anima(dt, t, jog, vel, olho); bor.anima(dt, t, jog, olho); } };
 }

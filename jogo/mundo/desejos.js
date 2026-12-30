@@ -1,0 +1,17 @@
+// RASCUNHO · regras dos desejos das Luzinhas. Ainda não se joga: é a tabela que o jogo vai consultar.
+// Quem decide a consequência é o próprio jogo, e nunca um desejo revela quem anda na floresta, as vozes, o objeto ou a criatura.
+export const ELEMENTOS = {
+  dourada: { nome: 'Luz Dourada', raridade: 'comum', cor: ['#6a3a08', '#ffb52e', '#fff3c0'], rastro: ['#ffd977', 0], carrega: 'perto de lanternas, velas e janelas acesas', habilidade: 'ilumina o escuro e revela passagens', desejo: { nome: 'Clareza', da: 'uma pista verdadeira ou uma vantagem', custo: 'a luz mostra onde você está no escuro' } },
+  ambar: { nome: 'Rocha e Âmbar', raridade: 'comum', cor: ['#3f2412', '#b9762f', '#ffdf9c'], rastro: ['#e0a052', 3], carrega: 'junto de pedras, muros e escadarias', habilidade: 'diminui a força de um impacto', desejo: { nome: 'Firmeza', da: 'anula uma queda ou um golpe pesado', custo: 'os passos ficam lentos por alguns instantes' } },
+  agua: { nome: 'Água e Gelo', raridade: 'comum', cor: ['#0c2f66', '#3f9df2', '#dcf6ff'], rastro: ['#9fdcff', 5], carrega: 'na beira do riacho, do laguinho e do lago', habilidade: 'apaga chamas e deixa o perigo mais lento', desejo: { nome: 'Trégua', da: 'acalma um perigo ou uma sede extrema', custo: 'leva embora o calor do corpo e uma ação' } },
+  natureza: { nome: 'Natureza', raridade: 'comum', cor: ['#17400f', '#6fc63a', '#eaffb8'], rastro: ['#b8ea6a', 2], carrega: 'nos bosques, jardins e canteiros', habilidade: 'cura aos poucos e abre caminhos entre as plantas', desejo: { nome: 'Crescimento', da: 'recupera vida ou recursos', custo: 'pede terra fértil ou gasta a comida da bolsa' } },
+  cosmos: { nome: 'Magia e Cosmos', raridade: 'incomum', cor: ['#1f0c4a', '#9a5cf0', '#f1d8ff'], rastro: ['#cda4ff', 0], carrega: 'perto de runas, livros antigos e pedras de pé', habilidade: 'percebe o que está fora do lugar e acende runas', desejo: { nome: 'Revelação', da: 'mostra um segredo menor ou uma fraqueza', custo: 'a mente fica exposta por um tempo' } },
+  fogo: { nome: 'Fogo', raridade: 'incomum', cor: ['#5a1204', '#ff6a1c', '#ffe9a0'], rastro: ['#ff9a3c', 4], carrega: 'perto de forjas, fornos e fogueiras', habilidade: 'quebra bloqueios e acende forjas e tochas', desejo: { nome: 'Impulso', da: 'agir primeiro ou um golpe certeiro', custo: 'o calor pode atingir quem está por perto ou deixar você exausta' } },
+  arcoiris: { nome: 'Arco-Íris', raridade: 'rara', cor: ['#43306a', '#f2b6dc', '#ffffff'], rastro: ['#ffffff', 6], carrega: 'onde a luz atravessa a queda-d\'água', habilidade: 'devolve o equilíbrio ao corpo e ao ânimo', desejo: { nome: 'Virada', da: 'refaz uma tentativa que falhou ou muda o clima da cena', custo: 'esgota o vínculo; só volta depois de um marco da história' } },
+};
+export const REGRAS = {
+  centelha: { cargas: 3, ganha: 'cumprindo o elemento dela', gasta: 'todas de uma vez, num desejo', depois: 'a Luzinha adormece até descansar num lugar que combine com ela' },
+  menor: { raridades: ['comum'], efeito: 'ajuda ou informação na hora', custo: 'tático' },
+  maior: { raridades: ['incomum', 'rara'], efeito: 'muda as regras da cena ou salva alguém', custo: 'de história: uma marca, uma dívida ou a perda de uma força por um tempo' },
+  juntas: { 'agua+fogo': 'névoa que esconde quem está dentro dela', 'natureza+agua': 'plantas que crescem mais depressa', 'fogo+natureza': 'penalidade: a brasa queima o que a outra cultivou', 'dourada+cosmos': 'a pista aparece desenhada no ar' },
+};

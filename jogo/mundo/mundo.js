@@ -1,7 +1,7 @@
 // Junta tudo: céu, sol, blocos, regiões e bichinhos.
 import * as T from 'three';
 import { criaColetas } from './coletas.js';
-import { criaGente } from './gente.js';
+import { criaGente, REDE } from './gente.js';
 import { AGUA, LIMITE, LUGARES, sorte, altura } from './terreno.js';
 import { brilho } from './pintura.js';
 import { U, Oclusao, criaBlocos } from './blocos.js';
@@ -10,6 +10,8 @@ import { criaRegioes } from './regioes.js';
 import { degrau } from './morro.js';
 import { criaVivos } from './vivos.js';
 import { criaFlora } from './flora.js';
+import { Bloqueio } from './bloqueio.js';
+import { criaLuzinhas } from './luzinhas.js';
 export function criaMundo(render) {
   const cena = new T.Scene(), oclusao = new Oclusao(render, cena), reg = criaRegioes(cena, oclusao), blocos = criaBlocos(cena, oclusao, reg.mPedra), grama = criaGrama(cena, U);
   const ceu = new T.Mesh(new T.SphereGeometry(300, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { a: { value: new T.Color('#3f86c4') }, b: { value: new T.Color('#ffdfae') }, uT: U.uT }, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -20,14 +22,15 @@ export function criaMundo(render) {
   const lista = [], ant = new T.Vector3(); let tapadas = 0;
   const perto = (x, z) => { lista.length = 0; blocos.perto(x, z, lista); flora?.perto(x, z, lista); return reg.perto(x, z, lista); };
   const coletas = criaColetas(cena, reg.itens), flora = criaFlora(cena, { podeFlor: reg.podeFlor, solidos: reg.perto, itens: reg.itens });
-  const gente = criaGente(cena);
-  return { cena, gente, vivos, flora, aguas: reg.aguas, coletas, itens: reg.itens, assentos: reg.assentos, bilhete: reg.bilhete, portaCasa: reg.portaCasa, grama, sol, oclusao, blocos, aberto: true,
-    chao(x, z, y) { let h = Math.max(altura(x, z), degrau(x, z)); for (const s of perto(x, z)) if (y > s.top - .35 && s.top > h && Math.hypot(x - s.x, z - s.z) < s.r + .1) h = s.top; return h; },
-    empurra(p) { for (const s of perto(p.x, p.z)) { if (p.y > s.top - .35 || p.y + 1.5 < s.base) continue; const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), m = s.r + .28; if (d < m && d > .001) { p.x = s.x + dx / d * m; p.z = s.z + dz / d * m; } } gente.empurra(p); const r = Math.hypot(p.x, p.z); if (r > LIMITE) { p.x *= LIMITE / r; p.z *= LIMITE / r; } },
+  for (const f of reg.depois) f();
+  const gente = criaGente(cena), bloqueio = new Bloqueio(); bloqueio.abre().then(b => REDE.b = b).catch(e => console.warn('bloqueio não carregou', e)); let luzinhas = null; gente.pronta.then(M => { if (M) luzinhas = criaLuzinhas(cena, M, f => vivos.acordou?.push(f.p)); });
+  return { cena, gente, bloqueio, get luzinhas() { return luzinhas; }, partes: reg.partes, vivos, flora, aguas: reg.aguas, coletas, itens: reg.itens, assentos: reg.assentos, bilhete: reg.bilhete, portaCasa: reg.portaCasa, grama, sol, oclusao, blocos, aberto: true,
+    chao(x, z, y) { let h = Math.max(altura(x, z), degrau(x, z)); for (const s of perto(x, z)) if (y > s.top - .35 && s.top > h && Math.hypot(x - s.x, z - s.z) < s.r + .1) h = s.top; return y < 50 ? bloqueio.pisa(x, z, y, h) : h; },
+    empurra(p) { for (const s of perto(p.x, p.z)) { if (p.y > s.top - .35 || p.y + 1.5 < s.base) continue; const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), m = s.r + .28; if (d < m && d > .001) { p.x = s.x + dx / d * m; p.z = s.z + dz / d * m; } } gente.empurra(p); bloqueio.move(p, this.chao); { let e = 0; for (const s of perto(p.x, p.z)) if (!(p.y > s.top - .35 || p.y + 1.5 < s.base)) e = Math.max(e, s.r + .28 - Math.hypot(p.x - s.x, p.z - s.z)); bloqueio.confere(p, this.chao, e); } const r = Math.hypot(p.x, p.z); if (r > LIMITE) { p.x *= LIMITE / r; p.z *= LIMITE / r; } },
     tapa(x, y, z) { if (y < altura(x, z) + .22) return true; for (const s of perto(x, z)) if (s.r > .5 && y < s.top && y > s.base && Math.hypot(x - s.x, z - s.z) < s.r + .15) return true; return false; },
     funda: (x, z) => altura(x, z) < AGUA - .75,
     prepara(p) { blocos.anima(p, p, 999); },
     anima(dt, t, p, olho) { coletas.anima(t, p); U.uT.value = t; U.uJog.value.copy(p); grama.anima(dt, p); U.uOlho.value.copy(olho); ceu.position.set(p.x, 0, p.z); oclusao.anima(olho); blocos.anima(p, olho); tapadas = reg.anima(dt, t, olho); flora.anima(olho); const q = 48 / 1536; sol.target.position.set(Math.round(p.x / q) * q, Math.round(p.y / q) * q, Math.round(p.z / q) * q); sol.position.copy(sol.target.position).add(dir);
-      gente.anima(dt, t, p, olho); vivos.anima(dt, t, p, Math.hypot(p.x - ant.x, p.z - ant.z) / Math.max(dt, .001), olho); ant.copy(p); vagas.material.opacity = .55 + Math.sin(t * 2.2) * .25; vagas.position.y = Math.sin(t * .6) * .25; },
+      gente.anima(dt, t, p, olho); luzinhas?.anima(dt, t, p, olho); vivos.anima(dt, t, p, Math.hypot(p.x - ant.x, p.z - ant.z) / Math.max(dt, .001), olho); ant.copy(p); vagas.material.opacity = .55 + Math.sin(t * 2.2) * .25; vagas.position.y = Math.sin(t * .6) * .25; },
     estat: () => ({ blocosVivos: blocos.estat.vivos, blocosTapados: blocos.estat.tapados, partesTapadas: tapadas }) };
 }
