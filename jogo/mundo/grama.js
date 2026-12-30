@@ -2,7 +2,7 @@
 // e quanto mais longe ele está, mais simples é o desenho. Onde a Mavelir passa, os fios deitam e voltam devagar.
 import * as T from 'three';
 import { LADO, S, dado, ruido, altura, noCaminho, ocupa } from './terreno.js';
-import { beira } from './morro.js';
+import { beira, dentro, naEscada, noRiacho, PATAMARES } from './morro.js';
 import { CAMADA, sssFolha } from '../efeitos.js';
 const C = 3.9, ALCANCE = 30, RASTRO = 7, A = .15, B = .4, TAU = Math.PI * 2, mix = (a, b, k) => a + (b - a) * k; // A e B: a parte dos fios que chega ao longe e ao meio
 
@@ -53,21 +53,35 @@ function canteiro(fios, seg, larg = 1) {
   const g = new T.InstancedBufferGeometry(); for (const [k, a, q] of [['position', p, 3], ['normal', n, 3], ['color', c, 3], ['aR', R, 4], ['aL', L, 4], ['aLado', D, 1]]) g.setAttribute(k, new T.Float32BufferAttribute(a, q)); g.setIndex(id); g.setAttribute('iC', new T.InstancedBufferAttribute(new Float32Array(360 * 3), 3).setUsage(T.DynamicDrawUsage)); g.instanceCount = 0; return g;
 }
 
+// ---------- barrancos e ladeiras ----------
+// O mapa do chão é grosso demais para a beirada de um barranco, então ali cada tufo sabe a própria altura e a própria inclinação.
+function tufosDaBeira() {
+  const r = dado(577), P = .56, celas = new Map(), M = 32 / 56, cantos = new Map(), canto = (i, j) => { const k = i * 9999 + j; let h = cantos.get(k); if (h === undefined) cantos.set(k, h = altura(i * M, j * M)); return h; };
+  const malha = (x, z) => { const i = Math.floor(x / M), j = Math.floor(z / M), u = x / M - i, v = z / M - j, a = canto(i, j), b = canto(i + 1, j), c = canto(i, j + 1), d = canto(i + 1, j + 1); return [(a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v, ((b - a) * (1 - v) + (d - c) * v) / M, ((c - a) * (1 - u) + (d - b) * u) / M]; }; // o chão como ele é desenhado
+  for (let gx = -36; gx < 38; gx += P) for (let gz = -44; gz < 49; gz += P) { let x = gx + (r() - .5) * .4, z = gz + (r() - .5) * .4; const giro = r() * TAU, sorte = r(), R = Math.hypot(x, z); if (R > 48) continue;
+    let d = 9, q = null; for (const p of PATAMARES) { const k = dentro(p, x, z); if (Math.abs(k) < Math.abs(d)) { d = k; q = p; } } const e = naEscada(x, z, 2.7), lado = e && e[0] < 2.3; if (Math.abs(d) > 2.1 && !e || e && e[0] < 1.4 || !lado && d < -.42 && d > -1 || noRiacho(x, z) < .3) continue;
+    const nasce = (lado ? S(1.3, 1.6, e[0]) : S(.7, 1.6, noCaminho(x, z))) * (1 - S(1.5, 2.1, lado ? 0 : Math.abs(d))) * (.7 + sorte * .45); if (nasce < .12 || ocupa(x, z, 4.4)) continue;
+    let X = x, Z = z; if (!lado && d > -.5 && d < .5) { const gx = dentro(q, x + .1, z) - dentro(q, x - .1, z), gz = dentro(q, x, z + .1) - dentro(q, x, z - .1), n = Math.hypot(gx, gz) || 1; X += gx / n * (.5 - d); Z += gz / n * (.5 - d); }
+    const naLaje = !lado && d > -.5 && d < .9, [y, sx, sz] = naLaje ? [altura(X, Z), 0, 0] : malha(x, z), n = Math.hypot(sx, sz); const k = Math.floor(x / 4) + ',' + Math.floor(z / 4); let c = celas.get(k); if (!c) celas.set(k, c = { l: [], x: Math.floor(x / 4) * 4 + 2, z: Math.floor(z / 4) * 4 + 2, a: 99, b: -99 }); c.l.push([x, z, giro, nasce, y + (naLaje ? .09 : .03), sx, sz]); for (let v = 1; v < Math.min(5, n * 1.3); v++) { const ax = x + (r() - .5) * P, az = z + (r() - .5) * P, w = naEscada(ax, az, 2.7); if (w && w[0] < 1.4) continue; const [h, p, q] = malha(ax, az); c.l.push([ax, az, r() * TAU, nasce, h + .03, p, q]); } /* ladeira tem mais chão para cobrir */ c.a = Math.min(c.a, y); c.b = Math.max(c.b, y); }
+  return [...celas.values()].map(c => ({ x: c.x, y: (c.a + c.b) / 2 + .3, z: c.z, r: Math.hypot(2.9, (c.b - c.a) / 2 + .5), n: c.l.length, a: Float32Array.from(c.l.flatMap(t => t.slice(0, 4))), b: Float32Array.from(c.l.flatMap(t => t.slice(4))) }));
+}
+
 export function criaGrama(cena, U) {
   const { t, nasce } = mapaDoChao(); U.uAlt.value = t;
   const rastro = Array.from({ length: RASTRO }, () => new T.Vector4(0, 0, 0, -99)), Q = { uRaio: { value: new T.Vector2(8.5, 17) }, uRastro: { value: rastro } };
-  const mat = pisa => { const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); m.customProgramCacheKey = () => 'grama' + pisa; m.onBeforeCompile = s => { Object.assign(s.uniforms, U, Q);
+  const mat = (pisa, solto) => { const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); m.customProgramCacheKey = () => 'grama' + pisa + !!solto; m.onBeforeCompile = s => { Object.assign(s.uniforms, U, Q);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      uniform float uT; uniform sampler2D uAlt; uniform vec2 uRaio; uniform vec4 uRastro[${RASTRO}]; attribute vec4 aR,aL; attribute vec3 iC; attribute float aLado; varying vec2 vF;
+      uniform float uT; uniform sampler2D uAlt; uniform vec2 uRaio; uniform vec4 uRastro[${RASTRO}]; attribute vec4 aR,aL; attribute ${solto ? 'vec4 iC; attribute vec3 iY' : 'vec3 iC'}; attribute float aLado; varying vec2 vF;
       float hG(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float rG(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hG(i),hG(i+vec2(1,0)),f.x),mix(hG(i+vec2(0,1)),hG(i+1.),f.x),f.y); }`)
       .replace('#include <begin_vertex>', `vec3 transformed;
-      { float qa=iC.z*1.5707963,c=cos(qa),n=sin(qa); mat2 G=mat2(c,n,-n,c); vec2 w=iC.xy+G*(aR.xy-${(C / 2).toFixed(2)})+${(C / 2).toFixed(2)}; vec4 t=texture2D(uAlt,w/${LADO.toFixed(1)}+.5);
+      { float qa=iC.z*${solto ? '1.' : '1.5707963'},c=cos(qa),n=sin(qa); mat2 G=mat2(c,n,-n,c); vec2 w=iC.xy+G*(aR.xy-${(C / 2).toFixed(2)})${solto ? '/(1.+.6*length(iY.yz))' : '+' + (C / 2).toFixed(2)}; vec4 t=texture2D(uAlt,w/${LADO.toFixed(1)}+.5); ${solto ? 't.r=iY.x+dot(iY.yz,w-iC.xy); t.g=iC.w;' : ''}
         float d=distance(w,cameraPosition.xz),lim=aR.w<${A.toFixed(3)}?${ALCANCE.toFixed(1)}:aR.w<${B.toFixed(3)}?uRaio.y:uRaio.x;
         float mancha=t.a,e=smoothstep(.04,.3,t.g)*(.5+t.g*.55)*(.74+.52*mancha)*(1.-smoothstep(lim*.72,lim,d)),s=aL.w;
         vec3 p=position; p.xz=G*p.xz; vec2 lado=G*aL.xy; p*=e;
         vec2 dir=vec2(.83,.558); float raj=.5+.5*sin(dot(w,dir)*.085-uT*.62+sin(dot(w,vec2(-.558,.83))*.06+uT*.11)*1.4)*.9; /* a mesma rajada das árvores */ raj=raj*.75+.25*sin(dot(w,dir)*.55-uT*2.1+mancha*3.)*raj+.1;
         p.xz+=dir*s*s*e*(.05+.17*raj*raj)+vec2(sin(uT*2.6+aR.z*6.28+w.x*.7),cos(uT*2.1+aR.z*9.4+w.y*.6))*s*s*e*(.018+.035*raj); p.y-=s*s*e*.05*raj*raj;
         ${pisa ? `if(distance(w,uRastro[0].xy)<4.) for(int i=0;i<${RASTRO};i++){ vec4 q=uRastro[i]; if(q.z<.01||abs(q.w-t.r)>.55) continue; vec2 f=w-q.xy; float z=length(f)+.001,k=q.z*(1.-smoothstep(.14,.62,z)); p.xz+=f/z*s*k*e*.34; p.y*=1.-.72*k; }` : ''}
+        ${solto ? 'p.xz-=iY.yz/(length(iY.yz)+.6)*s*e*.16;' : ''} /* na ladeira o fio pende para baixo */
         p.xz+=lado*max(aL.z*(.75+.35*e),aL.z/.0075*d*.00062)*step(.02,e);
         transformed=vec3(w.x,t.r-.05,w.y)+p; vF=vec2(aLado,s);
         float seca=smoothstep(.52,.8,.5+.5*sin(w.x*.13+sin(w.y*.19+1.)*2.)*sin(w.y*.11+4.)); vColor=mix(vColor,vColor*vec3(1.32,1.06,.8),seca*.8); vColor*=mix(1.12,.82,smoothstep(.5,1.,t.b))*(.85+.3*mancha);
@@ -76,6 +90,9 @@ export function criaGrama(cena, U) {
   const fios = sorteiaFios(), grupo = new T.Group(), niveis = [canteiro(fios, 3), canteiro(fios.filter(f => f.u < B), 2, 1.35), canteiro(fios.filter(f => f.u < A), 1, 2.1)].map((g, i) => { const m = new T.Mesh(g, mat(!i)); m.frustumCulled = false; m.receiveShadow = true; m.layers.set(CAMADA.miudos); grupo.add(m); return m; }); cena.add(grupo);
   const vivos = new Map(), tem = (i, j) => { const k = i * 4096 + j; let v = vivos.get(k); if (v === undefined) vivos.set(k, v = nasce(i, j)); return v; }, R = Math.ceil(ALCANCE / C); let k = 1;
   recorta(cena, olho => { const ci = Math.floor(olho.x / C), cj = Math.floor(olho.z / C), q = [0, 0, 0]; for (let i = ci - R; i <= ci + R; i++) for (let j = cj - R; j <= cj + R; j++) { const dx = Math.max(0, Math.abs((i + .5) * C - olho.x) - C / 2), dz = Math.max(0, Math.abs((j + .5) * C - olho.z) - C / 2), d = Math.hypot(dx, dz); if (d > ALCANCE || !tem(i, j) || !avista(i, j, C, .8)) continue; const n = d < Q.uRaio.value.x * .94 ? 0 : d < Q.uRaio.value.y * .95 ? 1 : 2; niveis[n].geometry.attributes.iC.array.set([i * C, j * C, (i * 7 + j * 13 & 3)], q[n]++ * 3); } niveis.forEach((m, n) => { const a = m.geometry.attributes.iC; m.geometry.instanceCount = q[n]; m.visible = q[n] > 0; a.clearUpdateRanges(); a.addUpdateRange(0, q[n] * 3); a.needsUpdate = true; }); });
+  { let cx = 2, cz = 2, bom = 0; for (let x = .5; x < C - .5; x += .12) for (let z = .5; z < C - .5; z += .12) { let s = 0; for (const f of fios) if (!f.relva && Math.hypot(f.x - x, f.z - z) < .36) s += f.h * (f.u < B ? 1.6 : 1); if (s > bom) { bom = s; cx = x; cz = z; } } // o pedacinho mais cheio do canteiro
+    const perto = fios.filter(f => Math.hypot(f.x - cx, f.z - cz) < .36).map(f => ({ ...f, x: f.x - cx + C / 2, z: f.z - cz + C / 2 })), celas = tufosDaBeira(), total = celas.reduce((s, c) => s + c.n, 0), nv = [canteiro(perto, 3), canteiro(perto.filter(f => f.u < B), 2, 1.35), canteiro(perto.filter(f => f.u < A), 1, 2.1)].map((g, i) => { g.setAttribute('iC', new T.InstancedBufferAttribute(new Float32Array(total * 4), 4).setUsage(T.DynamicDrawUsage)); g.setAttribute('iY', new T.InstancedBufferAttribute(new Float32Array(total * 3), 3).setUsage(T.DynamicDrawUsage)); const m = new T.Mesh(g, mat(!i, true)); m.frustumCulled = false; m.receiveShadow = true; m.layers.set(CAMADA.miudos); grupo.add(m); return m; });
+    recorta(cena, olho => { const q = [0, 0, 0]; for (const c of celas) { const d = Math.hypot(Math.max(0, Math.abs(c.x - olho.x) - 2), Math.max(0, Math.abs(c.z - olho.z) - 2)); if (d > ALCANCE) continue; bola.center.set(c.x, c.y, c.z); bola.radius = c.r; if (!fru.intersectsSphere(bola)) continue; const n = d < Q.uRaio.value.x * .94 ? 0 : d < Q.uRaio.value.y * .95 ? 1 : 2, g = nv[n].geometry.attributes; g.iC.array.set(c.a, q[n] * 4); g.iY.array.set(c.b, q[n] * 3); q[n] += c.n; } nv.forEach((m, n) => { m.geometry.instanceCount = q[n]; m.visible = q[n] > 0; for (const [k, t] of [['iC', 4], ['iY', 3]]) { const a = m.geometry.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, q[n] * t); a.needsUpdate = true; } }); }); niveis.push(...nv); }
   const ult = new T.Vector3(1e6, 0, 0);
   return { grupo, niveis, rastro,
     anima(dt, p) { rastro[0].set(p.x, p.z, 1, p.y); for (let i = 1; i < RASTRO; i++) rastro[i].z *= Math.exp(-dt * 1.15); if (ult.distanceTo(p) > .42) { rastro.splice(1, 0, rastro.pop()); rastro[1].set(ult.x > 1e5 ? p.x : ult.x, ult.x > 1e5 ? p.z : ult.z, .95, ult.x > 1e5 ? p.y : ult.y); ult.copy(p); } },

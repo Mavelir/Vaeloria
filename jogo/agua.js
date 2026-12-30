@@ -5,7 +5,7 @@ export const aguaRica = (u, { onda = 1, queda = null, clara = 1 } = {}) => new T
   fragmentShader: `varying vec3 w; uniform sampler2D tCor,tProf,tEsp; uniform mat4 mEsp,iP,iV; uniform vec2 px; uniform float uEsp,uTempo; uniform vec3 uQueda;
     float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float r(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
     float cel(vec2 p){ vec2 i=floor(p),f=fract(p); float m=1.; for(int y=-1;y<2;y++) for(int x=-1;x<2;x++){ vec2 g=vec2(x,y); m=min(m,length(g+vec2(h(i+g),h(i+g+7.3))-f)); } return m; }
-    float pe(vec2 p){ vec2 k=p-uQueda.xz; k.x=max(abs(k.x)-.36,0.); return length(k); } // distância até onde a queda bate
+    float pe(vec2 p){ vec2 k=p-uQueda.xz; k.x=max(abs(k.x)-.50,0.); k.y=max(abs(k.y)-.22,0.); return length(k); } // distância até onde a queda bate
     float alt(vec2 p){ float t=uTempo; float o=r(p*1.1+vec2(t*.35,t*.2))*.55+r(p*2.7-vec2(t*.5,-t*.3))*.28+r(p*6.1+vec2(-t*.7,t*.6))*.12;
     #ifdef QUEDA
       float d=pe(p); o+=sin(d*15.-t*8.)*.22*smoothstep(2.4,.1,d)*smoothstep(0.,.15,d);
@@ -22,4 +22,4 @@ export const aguaRica = (u, { onda = 1, queda = null, clara = 1 } = {}) => new T
     #ifdef QUEDA
       float dq=pe(w.xz); if(dq<1.7){ vec2 fo=normalize(w.xz-uQueda.xz+vec2(0.,.001)); float co=smoothstep(1.55,.0,dq+(r(w.xz*3.+uTempo*.7)-.5)*.7),c1=cel(w.xz*8.-fo*uTempo*1.1),c2=cel(w.xz*17.-fo*uTempo*1.7+3.),re=smoothstep(.22,.62,c1)*.6+smoothstep(.2,.6,c2)*.4; es=max(es,smoothstep(1.-co,1.32-co,re*.62+co*.42)); } /* espuma: cheia no pé da queda, rendada ao se afastar */
     #endif
-      x=mix(x,vec3(.86,.93,.90),es*.7); float ne=1.-exp(-pow(dist*.0062,2.)); x=mix(x,vec3(.760,.672,.503),ne); float al=smoothstep(0.,.05,prof); gl_FragColor=vec4(x*al,al); }` });
+      x=mix(x,vec3(.74,.82,.82)*(.66+.36*r(w.xz*13.-uTempo*.9)+.10*r(w.xz*37.+uTempo)),es*.72); float ne=1.-exp(-pow(dist*.0062,2.)); x=mix(x,vec3(.760,.672,.503),ne); float al=smoothstep(0.,.05,prof); gl_FragColor=vec4(x*al,al); }` });
