@@ -4,7 +4,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CASAS, S, dado, ruido, altura, noCaminho, emCasa } from './terreno.js';
 import { PATAMARES, ESCADAS, LAGUINHO, RIACHO, DEGRAU, dentro, naEscada, noRiacho, noFio, cheio } from './morro.js';
-import { tela, madeira, texArvore, texChao, brilho, pinta, amassa, copa, funde } from './pintura.js';
+import { tela, madeira, texArvore, brilho, pinta, amassa, copa, funde } from './pintura.js';
 import { feitoDe } from './superficies.js';
 import { matArvore, sombraArvore, U, vida } from './blocos.js';
 import { daVila, folhagem } from './arvores.js';
@@ -13,6 +13,9 @@ import { malha, pano, ripa, galho, espiral } from './formas.js';
 import { criaEspuma, criaCorrente } from './cascata.js';
 import { criaCasas } from './casas.js';
 import { flor, matFlor, canteiro } from './flores.js';
+import { matRocha } from './pedras.js';
+import { criaBarranco } from './barranco.js';
+import { rocha } from './plantas.js';
 import { criaFeira, BARRACAS, LOJAS } from './feira.js';
 const r = dado(2024), entre = (a, b) => a + r() * (b - a), V3 = (...a) => new T.Vector3(...a), C = new T.Color(), C2 = new T.Color(), Y = V3(0, 1, 0), TAU = Math.PI * 2;
 const FIM = '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
@@ -27,19 +30,17 @@ export function criaVilarejo(X) {
 
   const K = { std, telhado, mMuro, mBarril, mParede, mReboco, mViga, mLaje, mDeck, mPano, mLuz, enfeite, mPorta, mPet, lanterna, arcoP };
 
+  // ---------- o curso do riacho: altura da água em cada ponto e onde ela começa a cair ----------
+  const cv = new T.CatmullRomCurve3([...RIACHO.slice(0, -1), [-4.55, 11.4], [-4.4, 9.4]].map(([x, z]) => V3(x, 0, z))), n = 130, L = cv.getLength(), q = V3(), t = V3(); const ys = []; for (let i = 0; i <= n; i++) { cv.getPointAt(i / n, q); let h = -9; for (let b = 0; b <= 1; b += .05) { const s = Math.max(0, i / n - b / L); cv.getPointAt(s, t); h = Math.max(h, altura(t.x, t.z)); } ys.push(Math.max(LAGUINHO.y - .02, h + .13)); }
+  const dec = ys.map((h, i) => i && ys[i - 1] - h > .12), bicas = []; for (let i = 1; i <= n; i++) if (dec[i] && !dec[i - 1]) { cv.getPointAt((i - 1) / n, q); cv.getTangentAt((i - 1) / n, t); const l = Math.hypot(t.x, t.z); bicas.push({ x: q.x, z: q.z, dx: t.x / l, dz: t.z / l }); }
+
   // ---------- rochas dos patamares, com a grama caindo por cima ----------
-  const tChao = texChao(), mRocha = std('#fff', { vertexColors: true, map: tChao, roughness: 1 }), hera = [], margem = [];
-  const claro = new T.Color('#d8bc8c'), escuro = new T.Color('#97795a'), g1 = new T.Color('#5d7f35'), g2 = new T.Color('#86a048');
+  const mRocha = matRocha(), mSeixo = matRocha({ musgo: .6, escala: .62 }), hera = [], margem = [], franja = [], soltas = [];
   PATAMARES.forEach((q, qi) => parte('patamar', 170, k => {
     const P = [], n = q.p.length; let L = 0, falta = 0; for (let i = 0; i < n; i++) { const a = q.p[i], b = q.p[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l; let nx = dz, nz = -dx; if (dentro(q, a[0] + nx * .3 + dx * .1, a[1] + nz * .3 + dz * .1) > 0) { nx = -nx; nz = -nz; } while (falta < l) { P.push({ x: a[0] + dx * falta, z: a[1] + dz * falta, nx, nz, L: L + falta }); falta += .5; } falta -= l; L += l; }
     P.forEach((a, i) => { const b = P[(i + 1) % P.length], c = P[(i + P.length - 1) % P.length], s = Math.hypot(a.nx + b.nx + c.nx, a.nz + b.nz + c.nz); a.mx = (a.nx + b.nx + c.nx) / s; a.mz = (a.nz + b.nz + c.nz) / s; a.topo = altura(a.x - a.mx * .5, a.z - a.mz * .5); a.base = altura(a.x + a.mx * .75, a.z + a.mz * .75) - .3; const e = naEscada(a.x, a.z, 1.55); a.ok = !e && cheio(Math.hypot(a.x, a.z)) > .1 && a.topo - a.base > .5; });
-    const p = [], u = [], c = [], id = [], linhas = [[0, .5], [.14, .56], [.3, .4], [.34, .52], [.52, .46], [.6, .3], [.64, .44], [.84, .36], [.96, .24]], nl = linhas.length + 5; let ant = -1;
-    for (let i = 0; i <= P.length; i++) { const a = P[i % P.length]; if (!a.ok) { ant = -1; continue; } let fim = 9; for (let d = 1; d < 4; d++) for (const s of [-d, d]) if (!P[(i + s + P.length * 2) % P.length].ok) fim = Math.min(fim, d); const f = Math.min(1, (fim - 1) / 2), agua = S(1.25, .7, noFio(a.x, a.z)), k0 = p.length / 3, H = a.topo - a.base, bloco = Math.floor(a.L / 1.7), bl = ruido(bloco * 3.7, qi * 9) - .5;
-      for (const [t, o] of linhas) { const y = a.base + H * t + (ruido(a.L * .5, t * 5 + qi) - .5) * .12, w = ruido(a.L * .9 + qi * 31, t * 6), O = (o + (w - .5) * .3 + bl * .2) * f * (1 - agua * .3) - .45 * (1 - f) - agua * .04; p.push(a.x + a.mx * O, y, a.z + a.mz * O); u.push(a.L / 2.6, y / 2.6); C.lerpColors(escuro, claro, S(.1, .95, w * .55 + ruido(Math.floor(t * 6) * 5.1 + bloco, 3) * .5 + bl * .4)); C.multiplyScalar([.62, 1, .66, 1.08, 1, .68, 1.1, 1.05, .7][linhas.findIndex(l => l[0] === t)]); if (t < .1) C.lerp(g1, .3); c.push(C.r, C.g, C.b); }
-      const cai = .1 + ruido(a.L * 1.7, qi + 4) * .24; for (const [o, y, s] of [[.34, -.1 - cai, .95], [.58, -cai, 1.25], [.54, .02, 1.3], [.05, .06, 1.06], [-.85, .015, 1]]) { const O = o < 0 ? o : (o + (ruido(a.L * 1.1, qi) - .5) * .14) * f * (1 - agua * .35) - .45 * (1 - f) - agua * .04, X0 = a.x + a.mx * O, Z0 = a.z + a.mz * O; p.push(X0, (o < .1 ? altura(X0, Z0) : a.topo) + y, Z0); u.push(a.L / 2.67, (O - y) / 1.9); C.lerpColors(g1, g2, ruido(X0 * .16, Z0 * .16)).multiplyScalar(s * (.72 + ruido(a.L * 2.3, y * 6 + qi) * .5)); c.push(C.r, C.g, C.b); }
-      if (ant >= 0) for (let j = 0; j < nl - 1; j++) { const A = ant + j, B = k0 + j; id.push(A, B, A + 1, A + 1, B, B + 1); } ant = k0;
-      if (f === 1 && i < P.length) { margem.push({ ...a, H, qi }); if (H > 1.5 && ruido(a.L * .23, qi * 7 + 2) > .56 && i % 2 && noRiacho(a.x, a.z) > 1.1) hera.push(a); } }
-    const g = malha(p, u, id, c); { const A = V3().fromArray(p, id[0] * 3), nn = g.attributes.normal, a = P.find(a => a.ok); if (nn.getX(3) * a.mx + nn.getZ(3) * a.mz < 0) { for (let i = 0; i < id.length; i += 3) [id[i], id[i + 1]] = [id[i + 1], id[i]]; g.setIndex(id); g.computeVertexNormals(); } } peca(g, mRocha, 0, 0, 0, k);
+    P.forEach((a, i) => { let fim = 9; if (!a.ok) return; for (let d = 1; d < 4; d++) for (const s of [-d, d]) if (!P[(i + s + P.length * 2) % P.length].ok) fim = Math.min(fim, d); const H = a.topo - a.base; if (fim > 2) { margem.push({ ...a, H, qi }); if (H > 1.5 && ruido(a.L * .23, qi * 7 + 2) > .56 && i % 2 && noRiacho(a.x, a.z) > 1.1) hera.push(a); } });
+    const B = criaBarranco(P, qi, bicas); if (!B) return; peca(B.rocha, mRocha, 0, 0, 0, k); if (B.raizes) peca(B.raizes, mRocha, 0, 0, 0, k, false); franja.push(...B.franja); soltas.push(...B.soltas);
   }, 20));
 
   // ---------- escadarias ----------
@@ -64,17 +65,20 @@ export function criaVilarejo(X) {
     for (let i = 0; i < 20; i++) for (let k = 0; k < 5; k++) r(); // mantém o sorteio do resto do vilarejo
     semeia('hera', hera.map(a => ({ x: a.x + a.mx * .56, y: a.topo + .02, z: a.z + a.mz * .56, g: Math.atan2(a.mx, a.mz), e: entre(.8, 1.25), cor: r() && '#ffffff' })), 'hera', { vento: .02, pe: -2 }, [], 12);
   }
+  semeia('beirada', franja, 'beirada', { vento: .012, topo: .3 }, [], 11);
+  { const g = [4, 1].map(d => { const g = rocha(52, { det: d, cortes: 12, musgo: 0, tons: ['#77705f', '#ab9f87'] }); g.deleteAttribute('uv'); return g; }); canteiro(cena, soltas, [[g[0], mSeixo, 0, 9], [g[1], mSeixo, 9, 40]], 'soltas'); }
   ['lavanda', 'girassol', 'papoula', 'malva'].forEach((q, i) => semeia(q, canteiros[i], 'flores', { vento: .06, topo: 1 }));
   parte('cogumelinhos', 60, k => { for (const [x, z, R, h, cor] of [[4.7, 6.9, .52, .95, '#e58aa6'], [5.5, 7.5, .4, .7, '#d9718f'], [5.2, 6.1, .28, .45, '#e58aa6'], [-.9, 7.6, .44, .62, '#e0862f'], [-1.6, 7.2, .3, .42, '#e0862f'], [3.4, 15.4, .45, .8, '#e58aa6'], [4.1, 15.1, .3, .5, '#d9718f'], [-10.8, 14.6, .42, .7, '#e0862f'], [8.6, -9.9, .4, .66, '#e0862f'], [-9.3, -10.6, .46, .8, '#e58aa6']]) if (!naEscada(x, z, 1.5)) cogumelo(k, x, z, R, altura(x, z) + h, cor); });
 
   // ---------- riacho, quedas e laguinho ----------
   parte('riacho', 90, k => {
-    const cv = new T.CatmullRomCurve3([...RIACHO.slice(0, -1), [-4.55, 11.4], [-4.4, 9.4]].map(([x, z]) => V3(x, 0, z))), n = 130, L = cv.getLength(), q = V3(), t = V3(); const ys = []; for (let i = 0; i <= n; i++) { cv.getPointAt(i / n, q); let h = -9; for (let b = 0; b <= 1; b += .05) { const s = Math.max(0, i / n - b / L); cv.getPointAt(s, t); h = Math.max(h, altura(t.x, t.z)); } ys.push(Math.max(LAGUINHO.y - .02, h + .13)); }
     // onde a água bate: o fim de cada trecho em pé
-    const dec = ys.map((h, i) => i && ys[i - 1] - h > .12), bate = ys.map(() => 0), quedas = []; for (let i = 1; i <= n; i++) if (dec[i] && !dec.slice(i + 1, i + 5).some(Boolean)) { cv.getPointAt(Math.min(1, (i + 1) / n), q); cv.getTangentAt(i / n, t); quedas.push({ x: q.x, y: ys[Math.min(n, i + 1)], z: q.z, dx: t.x, dz: t.z, larg: .46 }); for (let j = i; j <= n; j++) bate[j] = Math.max(bate[j], Math.exp(-(j - i) / n * L * 1.6)); }
+    const bate = ys.map(() => 0), quedas = []; for (let i = 1; i <= n; i++) if (dec[i] && !dec.slice(i + 1, i + 5).some(Boolean)) { cv.getPointAt(Math.min(1, (i + 1) / n), q); cv.getTangentAt(i / n, t); let topo = i; while (topo > 1 && dec[topo]) topo--; quedas.push({ alto: ys[topo] - ys[Math.min(n, i + 1)], x: q.x, y: ys[Math.min(n, i + 1)], z: q.z, dx: t.x, dz: t.z, larg: .46 }); for (let j = i; j <= n; j++) bate[j] = Math.max(bate[j], Math.exp(-(j - i) / n * L * 1.6)); }
     const fio = ys.map((_, i) => { cv.getPointAt(i / n, q); cv.getTangentAt(i / n, t); return { x: q.x, y: (ys[Math.max(0, i - 1)] + ys[i] + ys[Math.min(n, i + 1)]) / 3, z: q.z, tx: t.x, tz: t.z, bate: bate[i], larg: .56 + Math.sin(i * .3) * .05 }; }), [corre, noEspelho] = criaCorrente(fio, LAGUINHO.y, LAGUINHO.z); k.add(corre, noEspelho); X.aguas.push(corre); const l = LAGUINHO;
     const d = new T.CircleGeometry(l.r + .25, 40).rotateX(-Math.PI / 2), D = peca(d, new T.ShaderMaterial({ transparent: true, uniforms: { uT: U.uT }, vertexShader: 'varying vec3 w; varying vec2 l; void main(){ l=position.xz; vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; gl_Position=projectionMatrix*viewMatrix*p; }', fragmentShader: `varying vec3 w; varying vec2 l; uniform float uT; void main(){ float d=distance(l,vec2(0.,1.35)); vec3 n=normalize(vec3(sin(l.x*5.+uT*1.6)*.06,1.,sin(l.y*6.-uT*1.3)*.06)),v=normalize(cameraPosition-w); float f=pow(1.-max(dot(n,v),0.),3.); vec3 c=mix(vec3(.08,.38,.42),vec3(.50,.72,.74),.15+f*.6); float o=smoothstep(.82,1.,sin(d*13.-uT*5.))*smoothstep(2.4,.2,d); c+=o*.35+smoothstep(.55,.1,d+sin(uT*9.+l.x*20.)*.07)*.6; c+=smoothstep(1.8,2.1,length(l))*.12; gl_FragColor=vec4(c,.88);\n${FIM}}` }), l.x, l.y, l.z, k, false); const ult = quedas.at(-1); D.userData = { solto: 1, alcance: 45, espelho: 13, queda: V3(ult.x, l.y, ult.z) }; X.aguas.push(D); for (const w of quedas) { const e = criaEspuma(w === ult ? { ...w, y: l.y } : w); k.add(e); X.aguas.push(e); }
-    for (let i = 0; i < 17; i++) { const a = i / 17 * TAU + 1.75, R = l.r + .32 + r() * .16, x = l.x + Math.cos(a) * R, z = l.z + Math.sin(a) * R, e = entre(.24, .42); if (z > l.z + 1.75) continue; const q = peca(amassa(new T.IcosahedronGeometry(e, 1), .5), m.mPedra, x, altura(x, z) + .02, z, k); q.scale.y = .62; q.rotation.y = r() * 6; } for (const [x, z, e] of [[-5.75, 18.7, .5], [-4.3, 18.8, .42], [-5, 19.25, .62], [-5.6, 16.6, .3], [-4.3, 16.5, .28], [-5.1, 10.4, .3], [-3.7, 10.3, .34]]) peca(amassa(new T.IcosahedronGeometry(e, 1), .5), m.mPedra, x, altura(x, z) + e * .2, z, k);
+    const TONS = [['#6f6c66', '#a19c91'], ['#77705f', '#ab9f87'], ['#5e6162', '#8d908c'], ['#7d6a58', '#a8937b']], seixo = (x, z, e, sem, gi, det = 6) => { const s = Math.abs(sem) % 9, g = rocha(s + 40, { det, cortes: 11 + s % 4 * 2, musgo: 0, gasta: .07, tam: [1, .60 + s % 3 * .08, .72 + s % 4 * .08], tons: TONS[s % 4] }); g.deleteAttribute('uv'); peca(g, mSeixo, x, altura(x, z) + e * .16, z, k).rotation.set(s % 3 * .08 - .08, gi, 0); k.children.at(-1).scale.setScalar(e); };
+    for (let i = 0; i < 17; i++) { const a = i / 17 * TAU + 1.75, R = l.r + .32 + r() * .16, x = l.x + Math.cos(a) * R, z = l.z + Math.sin(a) * R, e = entre(.24, .42); if (z > l.z + 1.75) continue; seixo(x - Math.cos(a) * .10, z - Math.sin(a) * .10, e * (i % 3 ? .92 : 1.25), i, r() * 6); }
+    { const R = dado(77); for (let i = 0; i < 54; i++) { const a = R() * TAU, d = l.r + (R() < .4 ? -.02 - R() * .22 : .1 + R() * .5), x = l.x + Math.cos(a) * d, z = l.z + Math.sin(a) * d; if (z < l.z + 1.7) seixo(x, z, .06 + R() ** 2 * .15, i, R() * 6, 3); } } for (const [x, z, e] of [[-5.75, 18.7, .5], [-4.3, 18.8, .42], [-5, 19.25, .62], [-5.6, 16.6, .3], [-4.3, 16.5, .28], [-5.1, 10.4, .3], [-3.7, 10.3, .34]]) seixo(x, z, e * 1.1, x * 7 | 0, x * 9);
     for (const [x, z, R] of [[-5.3, 8, .24], [-4.9, 7.5, .19], [-3.4, 8.3, .22], [-3.7, 7.6, .16]]) { const v = peca(flor('vitoria', R, R > .2), matFlor({ lod: [0, 40] }), x, l.y + .012, z, k, false); v.rotation.y = r() * 6; v.userData.solto = 1; }
     { const x = -4.8, z = 13.7, y = altura(-2.9, 13.1), g = new T.Group(); g.position.set(x, y, z); g.rotation.y = Math.atan2(-6, 2.4) + Math.PI / 2; k.add(g); for (let i = -4; i <= 4; i++) peca(new T.BoxGeometry(.27, .08, 1.5), mDeck, i * .29, .1 - i * i * .004, 0, g).rotation.z = -i * .02; for (const s of [-.62, .62]) peca(ripa([[-1.35, -.02, s], [0, .06, s], [1.35, -.02, s]], [0, 0, 1], .12, .14), mViga, 0, 0, 0, g); solido(x, z, 1.05, y + .13); }
   }, 16);
