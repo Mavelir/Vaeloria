@@ -1,0 +1,17 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Mavelir: nova e atual</title><style>body{margin:0;background:#2b332c;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// Estúdio de comparação: a versão leve da nova Mavelir e a que está no jogo, com os mesmos movimentos.
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Elfa, alisaPescoco } from '../jogo/elfa.js'; import { Movimentos, carregaMovimentos } from '../jogo/movimentos.js'; import { Rosto } from '../jogo/rosto.js'; import { carregaMavelir, PELE } from '../jogo/mavelir.js';
+const render = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); render.setSize(innerWidth, innerHeight); render.shadowMap.enabled = true; render.shadowMap.type = T.PCFSoftShadowMap; render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05; document.body.append(render.domElement);
+const cena = new T.Scene(); cena.background = new T.Color('#3a443b'); const cam = new T.PerspectiveCamera(24, innerWidth / innerHeight, .02, 40), chao = new T.Mesh(new T.CircleGeometry(4, 48).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: '#4d5a4a', roughness: 1 })); chao.receiveShadow = true; cena.add(chao);
+cena.add(new T.HemisphereLight('#e6eeff', '#8a7358', 2)); const luz = (c, i, x, y, z, s) => { const l = new T.DirectionalLight(c, i); l.position.set(x, y, z); if (s) { l.castShadow = true; l.shadow.mapSize.set(2048, 2048); Object.assign(l.shadow.camera, { left: -2, right: 2, top: 2.2, bottom: -1, near: .1, far: 9 }); l.shadow.bias = -.0004; l.shadow.normalBias = .01; l.shadow.radius = 4; } cena.add(l); return l; }; luz('#ffe9cc', 2.2, -1.3, 2.2, 3, 1); luz('#ffd9a8', 1.3, 1.6, 2.2, -2.4);
+const tx = u => new T.TextureLoader().loadAsync(u).then(t => { t.flipY = false; t.anisotropy = 4; return t; }), A = '../jogo/arte/';
+const [nova, movs, glb, cor, relevo] = await Promise.all([carregaMavelir(A + 'mavelir/'), carregaMovimentos(A + 'movimentos.json'), new GLTFLoader().loadAsync(A + 'elfa.glb'), tx(A + 'elfa-cor.jpg'), tx(A + 'elfa-relevo.jpg')]); cor.colorSpace = T.SRGBColorSpace; let velha; glb.scene.traverse(o => { if (o.isSkinnedMesh) velha = o; }); velha.material = new T.MeshStandardMaterial({ map: cor, normalMap: relevo, roughness: .8 }); alisaPescoco(velha); velha.receiveShadow = true;
+const monta = (m, medidas) => { const e = new Elfa(m, 1.7, medidas); e.mov = new Movimentos(movs, e); e.rosto = new Rosto(m, e, render); cena.add(e.raiz); return e; }, N = monta(nova, nova.userData.medidas), B = monta(velha); B.raiz.position.x = -.62; N.raiz.position.x = 0; B.raiz.visible = false;
+// anda s segundos com as ordens dadas
+let giro = 0; window.vive = (s, e = {}, letra) => { for (let i = 0; i < s * 60; i++) for (const x of [N, B]) { if (e.vira) giro += e.vira / 120; x.raiz.rotation.y = giro; x.anima(1 / 60, { vel: 0, noAr: false, vy: 0, giro, ...e }); x.rosto.anima(1 / 60, letra); } };
+window.olha = (p, l, f = 24) => { cam.fov = f; cam.position.set(...p); cam.lookAt(...l); cam.updateProjectionMatrix(); cena.updateMatrixWorld(); render.render(cena, cam); }; Object.assign(window, { T, cena, cam, render, N, B, PELE, nova, chao, zeraGiro: () => giro = 0, pronto: true }); vive(1); olha([0, 1.0, 4.6], [0, .85, 0]);
+</script>

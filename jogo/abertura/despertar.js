@@ -1,6 +1,6 @@
 // O despertar da Mavelir: do rosto dormindo até ela ficar de pé e a câmera virar a do jogo. Medo quieto, sem susto exagerado.
 import * as T from 'three';
-import { NOMES, MAVELIR as C } from '../elfa.js';
+import { NOMES } from '../elfa.js';
 import { alcanca } from './alcance.js';
 const V = (x, y, z) => new T.Vector3(x, y, z), su = (a, b, t) => { const k = Math.min(1, Math.max(0, (t - a) / (b - a))); return k * k * (3 - 2 * k); }, mix = (a, b, k) => a + (b - a) * k;
 const traj = (L, t) => { if (t <= L[0][0]) return L[0][1]; for (let i = 1; i < L.length; i++) if (t < L[i][0]) return mix(L[i - 1][1], L[i][1], su(L[i - 1][0], L[i][0], t)); return L[L.length - 1][1]; };
@@ -25,7 +25,7 @@ const PLANOS = [
 const cam = t => { const P = PLANOS.filter(p => t >= p.de).pop().k; let i = 1; while (i < P.length - 1 && t > P[i][0]) i++; const [a, p, l] = P[i - 1], [b, q, m] = P[i], k = su(a, b, t); return { p: V(...p).lerp(V(...q), k), l: V(...l).lerp(V(...m), k), i: PLANOS.findLastIndex(p => t >= p.de) }; };
 
 export function criaDespertar({ elfa, rosto, sala, fim, vozes, som }) {
-  const O = elfa.ossos, esc = elfa.escala, B = [O.bracoD, O.antebracoD, O.maoD], BE = [O.bracoE, O.antebracoE, O.maoE], palmaD = V(.77, -.64, 0), palmaE = V(-.77, -.64, 0), oD = { n: palmaD, p: V(0, 0, -1), m: V(-.5, -.75, .3) }, oE = { n: palmaE, p: V(0, 0, -1), m: V(.5, -.75, .3) };
+  const O = elfa.ossos, C = elfa.corpo, esc = elfa.escala, B = [O.bracoD, O.antebracoD, O.maoD], BE = [O.bracoE, O.antebracoE, O.maoE], palmaD = V(.77, -.64, 0), palmaE = V(-.77, -.64, 0), oD = { n: palmaD, p: V(0, 0, -1), m: V(-.5, -.75, .3) }, oE = { n: palmaE, p: V(0, 0, -1), m: V(.5, -.75, .3) };
   const Qd = new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(V(0, 0, -1), V(-1, 0, 0), V(0, 1, 0))), giro = g => new T.Quaternion().setFromAxisAngle(V(0, 1, 0), g), pega = () => ({ q: NOMES.map(n => O[n].quaternion.clone()), h: O.quadril.position.clone() }), poe = (a, b, k) => { NOMES.forEach((n, i) => O[n].quaternion.slerpQuaternions(a.q[i], b.q[i], k)); O.quadril.position.lerpVectors(a.h, b.h, k); };
   const cob = sala.cobre, cp = cob.position.clone(); let t = 0, fase = 0, puxou = -1; const D = { get t() { return t; }, cam: { p: V(0, 0, 0), l: V(0, 0, 0) }, corta: false, plano: 0,
     pose(dt) {
@@ -34,9 +34,9 @@ export function criaDespertar({ elfa, rosto, sala, fim, vozes, som }) {
       // onde está o quadril e para onde o corpo aponta
       const q = Qd.clone().slerp(giro(Math.PI / 2), a); if (b > 0) q.slerp(giro(.25), b); if (c > 0) q.slerp(giro(fim.giro), c); const H = V(-2.47, .755, -2.05); H.y += Math.sin(a * 3.14) * .02 - a * .02; H.lerp(V(-2.32, .72, -1.4), b); H.y += Math.sin(b * 3.14) * .04; const alto = (O.quadril.position.y - C.pe) * esc; H.lerp(V(fim.x, alto, fim.z), c); elfa.raiz.quaternion.copy(q); elfa.raiz.position.copy(H).sub(V(0, alto, O.quadril.position.z * esc).applyQuaternion(q)).add(V(0, 0, O.quadril.position.z * esc).applyQuaternion(q));
       // respiração curta: o peito sobe, os ombros acompanham; ao se sentar as costas ficam um pouco curvadas
-      O.peito.rotation.x -= re * fo * .05; O.coluna.rotation.x += re * fo * .02 + a * (1 - c) * .16; O.peito.position.z = .0 - .01 + (re * fo) * .014; O.pescoco.rotation.x += re * fo * .02 + (1 - a) * .1; if (a < 1) O.cabelo.rotation.x = mix(-.55, O.cabelo.rotation.x, a);
+      O.peito.rotation.x -= re * fo * .05; O.coluna.rotation.x += re * fo * .02 + a * (1 - c) * .16; O.peito.position.z = zP + (re * fo) * .014; O.pescoco.rotation.x += re * fo * .02 + (1 - a) * .1; if (a < 1) O.cabelo.rotation.x = mix(-.55, O.cabelo.rotation.x, a);
       // mão: descansa na barriga e depois procura o peito
-      elfa.raiz.updateMatrixWorld(true); if (a < 1 || m > .01) { const pe = O.peito.matrixWorld, L = (x, y, z) => V(x, y, z).applyMatrix4(pe), dir = (x, y, z) => V(x, y, z).transformDirection(pe), gu = B.map(o => o.quaternion.clone()); alcanca(B, oD, L(mix(-.1, -.118, m), mix(-.2, .05, m), mix(.215, .176, m) + re * fo * .008), dir(-1, -.35, -.1), dir(.1, 0, -1), dir(1, mix(-.15, .35, m), -.12)); const sol = Math.min(1, Math.max(1 - a, m * 1.6)); if (sol < 1) B.forEach((o, i) => o.quaternion.slerp(gu[i], 1 - sol)); if (a < 1) { const ge = BE.map(o => o.quaternion.clone()); alcanca(BE, oE, L(.2, -.36, .02), dir(1, 0, -.4), dir(-.2, 0, -1), dir(0, -1, 0)); BE.forEach((o, i) => o.quaternion.slerp(ge[i], a)); } }
+      elfa.raiz.updateMatrixWorld(true); if (a < 1 || m > .01) { const pe = O.peito.matrixWorld, L = (x, y, z) => V(x, y, z - .035).multiplyScalar(.893 / esc).applyMatrix4(pe), dir = (x, y, z) => V(x, y, z).transformDirection(pe), gu = B.map(o => o.quaternion.clone()); alcanca(B, oD, L(mix(-.1, -.118, m), mix(-.2, .05, m), mix(.215, .176, m) + re * fo * .008), dir(-1, -.35, -.1), dir(.1, 0, -1), dir(1, mix(-.15, .35, m), -.12)); const sol = Math.min(1, Math.max(1 - a, m * 1.6)); if (sol < 1) B.forEach((o, i) => o.quaternion.slerp(gu[i], 1 - sol)); if (a < 1) { const ge = BE.map(o => o.quaternion.clone()); alcanca(BE, oE, L(.2, -.36, .02), dir(1, 0, -.4), dir(-.2, 0, -1), dir(0, -1, 0)); BE.forEach((o, i) => o.quaternion.slerp(ge[i], a)); } }
       // cobertor: acompanha o corpo e escorrega para os pés quando ela se senta
       const s = su(.05, .75, a); { const ky = mix(1.62, 1, s) + re * fo * .015; cob.scale.set(1 - s * .5, ky, 1); cob.position.set(cp.x + .13 + s * .29, cp.y + .61 * (1 - ky) + .04, cp.z); } if (a >= 1 && cob.visible) sala.colchao(false);
     },

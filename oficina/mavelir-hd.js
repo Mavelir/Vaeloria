@@ -1,0 +1,27 @@
+import * as T from 'three';
+export const linear = v => v < .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+export async function materiais(dir) {
+  const tx = (n, cor) => new T.TextureLoader().loadAsync(dir + n + '.png').then(t => { t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (cor) t.colorSpace = T.SRGBColorSpace; return t; });
+  const trio = async (a, b, c, op = {}) => { const [map, normalMap, roughnessMap] = await Promise.all([tx(a, 1), tx(b), c ? tx(c) : null]); return new T.MeshStandardMaterial({ map, normalMap, roughnessMap, roughness: c ? 1 : .5, ...op }); };
+  const cor = (roughness, op = {}) => new T.MeshStandardMaterial({ vertexColors: true, roughness, ...op }), fios = await tx('Elfa_Fios_Textura'), pele = { roughness: 1 };
+  const pano = { side: T.DoubleSide, alphaTest: .5 };
+  const M = Object.fromEntries(await Promise.all(Object.entries({
+    Elfa_Rosto: trio('Elfa_Rosto_Cor_final', 'Elfa_Rosto_Normal', 'Elfa_Rosto_Rugosidade', pele), Elfa_Corpo: trio('corpo_cor_final', 'corpo_normal', 'corpo_rugosidade', pele), Elfa_Orelha: trio('Elfa_Orelha_Cor', 'Elfa_Orelha_Normal', null, { roughness: .46 }), Elfa_Olho_Textura: trio('Elfa_Olho_Cor', 'Elfa_Olho_Normal', null, { roughness: .3 }),
+    Roupa_Bordado: trio('roupa_bordado_cor', 'roupa_bordado_normal', 'roupa_bordado_rugosidade', pano), Roupa_Tecido: trio('roupa_tecido_cor', 'roupa_tecido_normal', 'roupa_tecido_rugosidade', pano), Roupa_Bota: trio('roupa_bota_cor', 'roupa_bota_normal', 'roupa_bota_rugosidade'), Roupa_Couro: trio('roupa_couro_cor', 'roupa_couro_normal', 'roupa_couro_rugosidade', { side: T.DoubleSide }), Roupa_Couro_Bolsa: trio('couro_bolsa_cor', 'couro_bolsa_normal', 'couro_bolsa_rugosidade', { side: T.DoubleSide }),
+  }).map(async ([k, v]) => [k, await v])));
+  M.HD_Enchimento = new T.MeshStandardMaterial({ color: new T.Color(.1, .016, .003), roughness: 1 });
+  Object.assign(M, { Elfa_Boca: cor(.38), Elfa_Cilios: cor(.42, { side: T.DoubleSide }), Elfa_Dente: cor(.16), Elfa_Gengiva: cor(.22), Elfa_Lingua: cor(.15), Elfa_Umido: cor(.09), Elfa_Metal: cor(.35, { metalness: .85 }), Roupa_Couro_Liso: cor(.5), Roupa_Latao: cor(.35, { metalness: .8 }), Roupa_Sola: cor(.8), Roupa_Verniz: cor(.25), Elfa_Sombra_Palpebra: cor(1, { transparent: true, depthWrite: false }), Elfa_Brilho_Olho: new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }), Elfa_Cornea: new T.MeshStandardMaterial({ transparent: true, opacity: .07, roughness: .03, depthWrite: false }), Elfa_Lagrima: new T.MeshStandardMaterial({ transparent: true, opacity: .1, roughness: 0, depthWrite: false }) });
+  const cab = cor(.46, { side: T.DoubleSide, bumpMap: fios, bumpScale: 1.5 }); cab.onBeforeCompile = s => { s.uniforms.uF = { value: fios }; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uF;').replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 f=texture2D(uF,vBumpMapUv).rgb; diffuseColor.rgb*=mix(.55,1.35,f.r); }'); }; M.Elfa_Cabelo_Base = cab;
+  // onde a pele do rosto encontra a do corpo, a cor vem pintada nos vértices
+  for (const k of ['Elfa_Rosto', 'Elfa_Corpo']) M[k].onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 uniao; varying vec4 vUni;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvUni=uniao;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vUni;').replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,vUni.rgb,vUni.a);'); };
+  return M;
+}
+export async function carrega(dir, M, quais = () => true) {
+  const j = await (await fetch(dir + 'pecas.json')).json(), g = new T.Group(), pecas = {};
+  await Promise.all(j.pecas.filter(quais).map(async p => { const b = await (await fetch(dir + p.n + '.bin')).arrayBuffer(), f = ([o, n]) => new Float32Array(b, o, n), u8 = ([o, n]) => new Uint8Array(b, o, n), u32 = ([o, n]) => new Uint32Array(b, o, n), A = p.at;
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(f(A.pos).slice(), 3)); geo.setAttribute('normal', new T.BufferAttribute(f(A.nor).slice(), 3)); if (A.uv) geo.setAttribute('uv', new T.BufferAttribute(f(A.uv), 2)); if (A.uv2) geo.setAttribute('uv1', new T.BufferAttribute(f(A.uv2), 2));
+    const cor = (k, n) => { const c = A[k] ? f(A[k]).slice() : new Float32Array(p.q * 4); if (!A[k] && n === 'color') c.fill(1); geo.setAttribute(n, new T.BufferAttribute(c, 4)); }; cor('Col', 'color'); if (p.mats.some(m => /Rosto|Corpo/.test(m))) cor('Uniao', 'uniao');
+    const ix = []; const mats = []; let o = 0; p.grupos.forEach((q, i) => { if (!q[1]) return; const t = u32(q); ix.push(t); geo.addGroup(o, t.length, mats.length); mats.push(M[p.mats[i]] || (console.error('sem material ' + p.mats[i]), new T.MeshNormalMaterial())); o += t.length; }); const I = new Uint32Array(o); o = 0; for (const t of ix) { I.set(t, o); o += t.length; } geo.setIndex(new T.BufferAttribute(I, 1));
+    const m = new T.Mesh(geo, mats); m.name = p.n; m.castShadow = !/Cornea|Brilho/.test(p.n); m.receiveShadow = true; if (/Cornea|Brilho/.test(p.n)) m.renderOrder = 5; pecas[p.n] = { m, p, j: u8(A.j), w: f(A.w), morfo: n => { const q = p.morfos.find(x => x[0] === n); return q && f(q[1]); } }; g.add(m); }));
+  return { g, pecas, ossos: j.ossos };
+}

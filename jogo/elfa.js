@@ -30,11 +30,11 @@ const POSES = () => Object.fromEntries(NOMES.map(n => [n, [0, 0, 0]]));
 export class Elfa {
   constructor(malha, altura = 1.7, corpo = MAVELIR) {
     this.corpo = corpo; ossosEmRodizio(malha.skeleton);
-    this.malha = malha; this.ossos = Object.fromEntries(malha.skeleton.bones.map(b => [b.name, b]));
+    this.malha = malha; this.ossos = malha.userData.ossos || Object.fromEntries(malha.skeleton.bones.map(b => [b.name, b]));
     this.raiz = new T.Group(); this.raiz.add(malha); this.escala = altura / corpo.total; malha.scale.setScalar(this.escala);
     this.base = this.ossos.quadril.position.clone(); this.fase = 0; this.vel = 0; this.ar = 0; this.magia = 0; this.festa = 0; this.t = 0; this.sento = 0; this.assento = 0;
     this.pose = POSES(); this.mola = { x: 0, z: 0, vx: 0, vz: 0 }; this.giroAntes = 0; this.passo = null; this.mov = null; this.km = 0;
-    malha.position.y = -corpo.pe * this.escala; malha.frustumCulled = false; malha.castShadow = true;
+    malha.position.y = -corpo.pe * this.escala; malha.frustumCulled = false; malha.castShadow = true; malha.userData.prepara?.(this.escala);
   }
   // e: { quer, corre, calma e semClipe valem para os movimentos do Mixamo; vel (m/s), noAr, vy, giro (rad), senta (altura do assento em m; 0 = chão; undefined = em pé) }
   anima(dt, e) {

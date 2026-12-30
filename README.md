@@ -41,6 +41,7 @@ Correr gasta energia: acima da metade ela dispara, abaixo da metade corre mais d
 - `oficina/`: ferramentas usadas para preparar os modelos, as vozes e os testes
 - `VAELORIA-documento.md`: a história e as regras
 - `ABERTURA-plano.md`: o plano da abertura na floresta
+- `jogo/mavelir.js` e `jogo/arte/mavelir/`: a Mavelir feita no Blender, em versão de jogo: esqueleto completo, expressões do rosto, 30 mil fios e mechas que balançam, saia que acompanha as pernas; gerada por `oficina/leve.html` e comparada com a anterior em `oficina/compara.html`
 - `jogo/tela/`: a tela inicial: a Mavelir na floresta (`tela.js`), as reações dela a cada opção do menu (`reacoes.js`) e os desenhos feitos por código (`desenhos.js`); as camadas da imagem saem de `oficina/tela-nova.html`
 - `jogo/mapa.js`: o mapa pintado e a setinha; a pintura não é uma planta, então `PINOS` liga cada lugar e trilha do mundo ao seu ponto nela. A pintura sai de `oficina/mapa-arte.html` e a da casa, de `oficina/mapa-casa.html`
 - `jogo/ornamentos.js`: os enfeites do HUD, do mapa e das Configurações, desenhados por código

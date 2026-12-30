@@ -18,7 +18,7 @@ export class Movimentos {
   constructor(j, elfa) {
     this.j = j; this.elfa = elfa; const n = j.ossos.length; this.n = n; this.larg = n * 4 + 3; this.par = j.ossos.map(o => j.ossos.indexOf(o.replace(/[ED]$/, x => x === 'E' ? 'D' : 'E')));
     this.pose = novaPose(n); this.foto = novaPose(n); this.aux = novaPose(n); this.sol = novaPose(n); this.mistura = 1; this.dura = .2;
-    this.i = Object.fromEntries(j.ossos.map((o, i) => [o, i])); this.zera();
+    this.i = Object.fromEntries(j.ossos.map((o, i) => [o, i])); this.perna = elfa.corpo.perna || 1; this.zera(); // perna: tamanho da perna em relação à do modelo em que os movimentos foram medidos
   }
   zera() { this.est = 'ocioso'; this.t = 0; this.fase = 0; this.qual = null; this.pausa = 2; this.limite = Infinity; this.desliza = null; this.ocupada = false; this.esp = false; this.parada = 1; this.mistura = 1; }
   // lê um movimento no quadro f (pode ser quebrado); esp troca esquerda e direita
@@ -26,12 +26,12 @@ export class Movimentos {
     const c = this.j.clipes[nome], D = this.j.dados, L = this.larg; let a = Math.floor(f), k = f - a, b = a + 1; if (c.laco) { a = ((a % c.n) + c.n) % c.n; b = (a + 1) % c.n; } else { a = trava(a, 0, c.n - 1); b = Math.min(c.n - 1, b); }
     const A = c.ini + a * L, B = c.ini + b * L, e = 1 / 32767;
     for (let i = 0; i < this.n; i++) { const o = (esp ? this.par[i] : i) * 4, s = esp ? -1 : 1; qa.set(D[A + o] * e, s * D[A + o + 1] * e, s * D[A + o + 2] * e, D[A + o + 3] * e); qb.set(D[B + o] * e, s * D[B + o + 1] * e, s * D[B + o + 2] * e, D[B + o + 3] * e); if (qa.dot(qb) < 0) qb.set(-qb.x, -qb.y, -qb.z, -qb.w); out.q[i].set(mix(qa.x, qb.x, k), mix(qa.y, qb.y, k), mix(qa.z, qb.z, k), mix(qa.w, qb.w, k)).normalize(); }
-    const p = this.n * 4, g = 1 / 16000; out.p.set(mix(D[A + p], D[B + p], k) * g * (esp ? -1 : 1), mix(D[A + p + 1], D[B + p + 1], k) * g, mix(D[A + p + 2], D[B + p + 2], k) * g); return out;
+    const p = this.n * 4, g = this.perna / 16000; out.p.set(mix(D[A + p], D[B + p], k) * g * (esp ? -1 : 1), mix(D[A + p + 1], D[B + p + 1], k) * g, mix(D[A + p + 2], D[B + p + 2], k) * g); return out;
   }
   vai(est, dura = .2, t = 0) { copia(this.foto, this.pose); this.mistura = 0; this.dura = dura; this.est = est; this.t = t; }
   // e: { vel, quer (está pedindo para andar), senta (altura do assento), calma (sem gestos, em conversa) }
   passo(dt, e) {
-    const C = this.j.clipes, F = this.j.fps, esc = this.elfa.escala, v = e.vel, quer = e.quer ?? v > .3, senta = e.senta !== undefined, banco = senta && e.senta > .2; this.limite = Infinity; this.desliza = null; this.ocupada = false;
+    const C = this.j.clipes, F = this.j.fps, esc = this.elfa.escala, passada = esc * this.perna, v = e.vel, quer = e.quer ?? v > .3, senta = e.senta !== undefined, banco = senta && e.senta > .2; this.limite = Infinity; this.desliza = null; this.ocupada = false;
     this.parada = v < .25 && !quer ? this.parada + dt : 0;
     // --- que movimento toca agora ---
     if (senta && banco) { if (this.est !== 'sentada') this.vai('sentada', .45); }
@@ -47,16 +47,16 @@ export class Movimentos {
     // --- o movimento em si ---
     const P = this.pose;
     if (this.est === 'anda') {
-      const wc = trava((v - PASSO) / (CORRE - PASSO), 0, 1), wd = trava((v - CORRE) / (DISPARA - CORRE), 0, 1), cad = n => C[n].vel * esc * C[n].dura; // metros por ciclo
+      const wc = trava((v - PASSO) / (CORRE - PASSO), 0, 1), wd = trava((v - CORRE) / (DISPARA - CORRE), 0, 1), cad = n => C[n].vel * passada * C[n].dura; // metros por ciclo
       const ciclo = mix(mix(cad('anda'), cad('corre'), wc), cad('dispara'), wd), ant = this.fase; this.fase = (this.fase + dt * Math.min(v / ciclo, 2.4)) % 1;
       if (!e.noAr && v > .5 && (this.fase < ant || ant < .5 && this.fase >= .5)) this.elfa.passo?.(Math.max(wc, wd));
       const le = (n, o) => this.le(n, this.fase * C[n].n, o); if (wd > 0) { le('corre', P); if (wd < 1) junta(P, le('dispara', this.aux), wd); else le('dispara', P); } else { le('anda', P); if (wc > 0) junta(P, le('corre', this.aux), wc); }
       if (v < .8) junta(P, this.le('ocioso1', 0, this.aux), 1 - v / .8);
     } else if (this.est === 'comeca') {
-      this.t += dt * F * 1.45; this.le('comeca', this.t, P); this.limite = Math.max(.35, C.comeca.vel[Math.min(C.comeca.n - 1, this.t | 0)] * esc * 1.45 * 1.3); if (e.corre) this.limite = Infinity;
+      this.t += dt * F * 1.45; this.le('comeca', this.t, P); this.limite = Math.max(.35, C.comeca.vel[Math.min(C.comeca.n - 1, this.t | 0)] * passada * 1.45 * 1.3); if (e.corre) this.limite = Infinity;
       if (this.t >= 45 || e.corre && this.t > 28) { this.fase = this.faseDe('comeca'); this.vai('anda', .25); }
     } else if (this.est === 'para') {
-      this.t += dt * F * 1.4; this.le('para', this.t, P, this.esp); this.desliza = Math.max(0, C.para.vel[Math.min(C.para.n - 1, this.t | 0)] * esc * 1.4); if (this.t > 68) this.vai('ocioso', .7);
+      this.t += dt * F * 1.4; this.le('para', this.t, P, this.esp); this.desliza = Math.max(0, C.para.vel[Math.min(C.para.n - 1, this.t | 0)] * passada * 1.4); if (this.t > 68) this.vai('ocioso', .7);
     } else if (this.est === 'ocioso') {
       // as três ociosas começam e terminam na mesma pose: entre uma e outra ela só respira
       if (e.calma) { if (!this.qual) this.pausa = Math.max(this.pausa, 1.5); else if (this.t > 6 && this.t < C[this.qual].n - 6) { this.vai('ocioso', .6); this.qual = null; this.pausa = 2; } }

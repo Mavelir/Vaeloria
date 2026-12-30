@@ -1,7 +1,7 @@
 // Vaeloria, primeira etapa: movimento, câmera em 3ª pessoa, interações, falas e escolhas.
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { Elfa, alisaPescoco } from './elfa.js';
+import { Elfa } from './elfa.js';
+import { carregaMavelir } from './mavelir.js';
 import { Movimentos, carregaMovimentos, PASSO, CORRE, DISPARA } from './movimentos.js';
 import { Rosto, caraDe } from './rosto.js';
 import { criaCasa } from './casa.js';
@@ -17,7 +17,7 @@ import { criaDespertar } from './abertura/despertar.js';
 import { criaTela } from './tela/tela.js';
 import { criaMenu } from './menu.js';
 import { ajustes } from './ajustes.js';
-import { criaEfeitos, CAMADA, relevo as relevoDe, sssPele } from './efeitos.js';
+import { criaEfeitos, CAMADA, relevo as relevoDe } from './efeitos.js';
 import { aguaRica } from './agua.js';
 import { sons, calaSons, piso } from './mundo/sons.js';
 import { brisa, liga, alterna, musica, som, vivo } from './som.js';
@@ -38,9 +38,7 @@ const marca = () => { if (modo === 'titulo' || modo === 'dorme' || modo === 'cam
 const telaInicial = () => { marca(); pausa(false); filme?.larga(true); solta(); esperas.length = 0; falando = null; caixa.hidden = true; $('opcoes').replaceChildren(); $('usar').hidden = true; ocupado = 0; papo = naHistoria = false; quemFala = ''; cine.quem = ''; cine.segue = cine.volta = cine.olha = null; rosto.cara = 'calma'; alvo = null; jog.senta = null; jog.v.set(0, 0, 0); jog.sobra.set(0, 0, 0); energia.v = hud.vida.v = hud.poder.v = 1; energia.cansada = false; hud.fecha(); $('cinza').className = $('palpebras').className = $('dica').className = $('regiao').className = ''; for (const id in quarto.portas) quarto.fecha(id); quarto.fechaPorta(); sala.luzPorta(false); liven.ativo = false; liven.rota = []; bota.rota = []; bota.preso = bota.m.visible = bota.solta = false; lugar = quarto; vivo.v = 0; deita(); modo = 'titulo'; corta = true; document.body.classList.remove('jogando', 'hud'); brisa(0); menu.volta(); inicio.menu(); };
 const etapa = async (t, p) => { $('barra').style.width = p + '%'; $('carga').textContent = t; await new Promise(r => setTimeout(r, 20)); };
 await etapa('Acordando Mavelir…', 10);
-const tx = u => new T.TextureLoader().loadAsync(u).then(t => { t.flipY = false; t.anisotropy = 4; return t; });
-const [glb, cor, relevo, movs] = await Promise.all([new GLTFLoader().loadAsync('arte/elfa.glb'), tx('arte/elfa-cor.jpg'), tx('arte/elfa-relevo.jpg'), carregaMovimentos()]); cor.colorSpace = T.SRGBColorSpace; let malha; glb.scene.traverse(o => { if (o.isSkinnedMesh) malha = o; }); malha.material = new T.MeshStandardMaterial({ map: cor, normalMap: relevo, roughness: .8 }); alisaPescoco(malha); malha.receiveShadow = true;
-const elfa = new Elfa(malha, 1.7); elfa.mov = new Movimentos(movs, elfa); const rosto = new Rosto(malha, elfa, render); { const antes = malha.material.onBeforeCompile; malha.material.onBeforeCompile = s => { antes(s); sssPele(s); }; } await etapa('Arrumando a casa…', 30);
+const [malha, movs] = await Promise.all([carregaMavelir(), carregaMovimentos()]), elfa = new Elfa(malha, 1.7, malha.userData.medidas); elfa.mov = new Movimentos(movs, elfa); const rosto = new Rosto(malha, elfa, render); await etapa('Arrumando a casa…', 30);
 const cq = new T.Scene(); cq.background = new T.Color('#10131f'); const quarto = criaCasa(cq), sala = quarto.sala; await etapa('Penteando o Liven…', 45); const liven = criaLiven(); quarto.gente.push(liven); cq.add(liven.raiz);
 await etapa('Plantando a floresta…', 60); const mundo = criaMundo(render), P0 = mundo.portaCasa; await etapa('Abrindo as trilhas…', 82); mundo.prepara(P0); for (const m of mundo.aguas) { m.userData.simples = m.material; m.userData.rica = aguaRica(efeitos.agua, { onda: m.userData.espelho ? 1 : .7, queda: m.userData.queda }); }
 cq.traverse(o => { for (const m of o.isMesh ? [o.material].flat() : []) if (m.isMeshStandardMaterial && !m.normalMap && m.map?.image?.getContext && m.map.wrapS === T.RepeatWrapping) m.normalMap = relevoDe(m.map, 1.1); });
@@ -180,7 +178,7 @@ function passo(dt) {
   } else if (modo === 'desperta') { terceira(Q, L); const D = filme.D; D.fim = D.passo(dt, { p: Q.clone(), l: L.clone() }); D.pose(dt); const c = $('cinza'); if (!filme.saindo) { c.className = 'ja'; c.style.opacity = 1 - D.imagem(); render.toneMappingExposure = D.luz(); } } else elfa.anima(dt, { vel: 0, noAr: false, vy: 0, giro: 0, semClipe: true });
   hud.passo(dt, energia);
   // rosto: para onde ela olha e a letra que está dizendo
-  { const diz = falando && quemFala === 'Mavelir' && falando.n < falando.txt.length, L = lugar === quarto && liven.ativo && liven.raiz.visible; rosto.dorme = ['titulo', 'dorme', 'entrando', 'cama'].includes(modo); rosto.alvo = rosto.dorme ? null : papo ? OL.set(liven.p.x, liven.p.y + (liven.senta === undefined ? .86 : .55), liven.p.z) : ocupado ? cine.quem === 'close' && cine.olha ? OL.copy(cine.olha).lerp(cam.position, .45) : cine.olha || null : alvo && jog.v.length() < 2.5 ? alvo.id === 'liven' ? OL.set(liven.p.x, .8, liven.p.z) : alvo.p : L && jog.p.distanceTo(liven.p) < 3.2 ? OL.set(liven.p.x, .8, liven.p.z) : null; if (modo === 'desperta') filme.D.rosto(dt); else rosto.anima(dt, diz ? falando.txt[falando.n | 0] : undefined); }
+  { const diz = falando && quemFala === 'Mavelir' && falando.n < falando.txt.length, L = lugar === quarto && liven.ativo && liven.raiz.visible; rosto.dorme = ['titulo', 'dorme', 'entrando', 'cama'].includes(modo); rosto.balanco.vento = lugar === mundo ? .7 : .12; rosto.alvo = rosto.dorme ? null : papo ? OL.set(liven.p.x, liven.p.y + (liven.senta === undefined ? .86 : .55), liven.p.z) : ocupado ? cine.quem === 'close' && cine.olha ? OL.copy(cine.olha).lerp(cam.position, .45) : cine.olha || null : alvo && jog.v.length() < 2.5 ? alvo.id === 'liven' ? OL.set(liven.p.x, .8, liven.p.z) : alvo.p : L && jog.p.distanceTo(liven.p) < 3.2 ? OL.set(liven.p.x, .8, liven.p.z) : null; if (modo === 'desperta') filme.D.rosto(dt); else rosto.anima(dt, diz ? falando.txt[falando.n | 0] : undefined); }
   if (lugar === quarto) { // Liven, a bota e as sombras de contato
     if (liven.ativo) { liven.falando = !!falando && quemFala === 'Liven' && falando.n < falando.txt.length; const caca = memoria.botaVista && !memoria.bota && !papo; if (caca) { liven.alvo = Q.copy(bota.m.position).clone(); if (!liven.rota.length) liven.encara = Math.atan2(bota.m.position.x - liven.p.x, bota.m.position.z - liven.p.z); } else liven.alvo = jog.p.distanceTo(liven.p) < 4.5 ? new T.Vector3(jog.p.x, jog.p.y + (jog.senta ? .95 : 1.5), jog.p.z) : null; liven.vive(dt, 0); } else liven.raiz.position.copy(liven.p);
     quarto.extra.farinha.visible = memoria.farinha !== 'limpou'; bota.vive(dt); const ve = quarto.estat(); liven.raiz.visible = !!liven.ativo && ve[quarto.onde(liven.p.x, liven.p.z)]; iL.fora = !liven.ativo || liven.rota.length > 0; iL.p.set(liven.p.x, 1, liven.p.z); iB.fora = !bota.m.visible || !memoria.botaVista || bota.rota.length > 0; iB.p.set(bota.m.position.x, 1, bota.m.position.z);

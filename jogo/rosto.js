@@ -56,11 +56,15 @@ function alisaBoca(malha) {
 }
 export class Rosto {
   constructor(malha, elfa, render) {
-    alisaBoca(malha); this.elfa = elfa; this.u = { uFace: { value: fotografa(malha, render) }, uBoca: { value: new T.Vector4() }, uSobr: { value: new T.Vector4() }, uOlho: { value: new T.Vector4() } }; const u = this.u;
+    this.elfa = elfa; this.hd = malha.userData.expressoes; this.balanco = malha.userData.balanco; if (this.hd) return this.zera();
+    alisaBoca(malha); this.u = { uFace: { value: fotografa(malha, render) }, uBoca: { value: new T.Vector4() }, uSobr: { value: new T.Vector4() }, uOlho: { value: new T.Vector4() } }; const u = this.u;
     malha.material.onBeforeCompile = s => { Object.assign(s.uniforms, u);
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec4 uBoca; varying vec3 vB; varying vec3 vNB;').replace('#include <begin_vertex>', `#include <begin_vertex>\nvB = position; vNB = normal;\n{ float fr = smoothstep(.02, .1, position.z) * (1. - smoothstep(.07, .1, abs(position.x))); float qx = smoothstep(.617, .598, position.y) * smoothstep(.548, .57, position.y) * fr; transformed.y -= uBoca.x * .0085 * qx; transformed.z -= uBoca.x * .003 * qx; }`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL).replace('#include <map_fragment>', `#include <map_fragment>\n{ float mk = smoothstep(.565, .578, vB.y) * (1. - smoothstep(.772, .782, vB.y)) * (1. - smoothstep(.1, .108, abs(vB.x) - .008 * smoothstep(.7, .715, vB.y) * (1. - smoothstep(.73, .74, vB.y)))) * smoothstep(.04, .06, vB.z) * smoothstep(.12, .3, normalize(vNB).z); if (mk > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, rosto(vB.xy, diffuseColor.rgb), mk); gLiso *= mk; }`).replace('void main() {', 'void main() {\ngLiso = 0.;').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(mix(normal, nonPerturbedNormal, gLiso * .9));'); };
-    malha.material.needsUpdate = true; this.t = 0; this.pisca = 2; this.cara = 'calma'; this.alvo = null; this.dorme = false; this.v = { abre: 0, largo: 0, s0: 0, s1: 0, b0: 0, b1: 0, c: 0, p: 0, k: 0, i: 0, g: 0, ox: 0, oy: 0, vy: 0, vx: 0 }; this.som = [0, 0]; this.rel = 0; this.salto = [0, 0]; this.prox = 1; this._a = new T.Vector3();
+    malha.material.needsUpdate = true; this.zera();
+  }
+  zera() {
+    this.t = 0; this.pisca = 2; this.cara = 'calma'; this.alvo = null; this.dorme = false; this.v = { abre: 0, largo: 0, s0: 0, s1: 0, b0: 0, b1: 0, c: 0, p: 0, k: 0, i: 0, g: 0, ox: 0, oy: 0, vy: 0, vx: 0 }; this.som = [0, 0]; this.rel = 0; this.salto = [0, 0]; this.prox = 1; this._a = new T.Vector3();
   }
   // letra: a que está sendo dita agora (ou nada, se ela está calada)
   anima(dt, letra) {
@@ -74,6 +78,7 @@ export class Rosto {
     // enquanto fala: a cabeça marca as sílabas e as mãos acompanham de leve
     const g = v.g; if (g > .01) { H.rotation.x += (v.abre * .055 + Math.sin(t * 3.7) * .018) * g; H.rotation.z += Math.sin(t * 1.9) * .035 * g; H.rotation.y += Math.sin(t * 1.3) * .04 * g; const O = this.elfa.ossos, a = Math.sin(t * 2.3), b = Math.sin(t * 1.7 + 1); O.bracoD.rotation.x -= (.18 + a * .07) * g; O.antebracoD.rotation.x -= (.75 + a * .22) * g; O.antebracoD.rotation.z += .25 * g; O.maoD.rotation.x += (Math.sin(t * 3.1) * .2 - .1) * g; O.bracoE.rotation.x -= (.05 + b * .04) * g; O.antebracoE.rotation.x -= (.2 + b * .12) * g; O.peito.rotation.y += b * .03 * g; }
     this.prox -= dt; if (this.prox < 0) { const l = this.alvo ? .16 : .75; this.salto = Math.random() < .4 ? [0, 0] : [(Math.random() * 2 - 1) * l, (Math.random() * 2 - 1) * l * .5]; if (!this.alvo && Math.random() < .3) this.pisca = Math.min(this.pisca, .04); this.prox = .5 + Math.random() * 1.9; } const passeia = this.salto[0]; s('ox', trava((y - v.vy) * 2.4 + passeia, -1, 1), 30); s('oy', trava(-(x - v.vx) * 2.2 + this.salto[1], -1, 1), 30);
+    if (this.hd) { this.hd.aplica(v, f, Math.max(0, -(C.p || 0)) * 6); this.balanco.passo(dt); return; }
     this.u.uBoca.value.set(v.abre, v.largo, v.s0, v.s1); this.u.uSobr.value.set(v.b0, v.b1, v.c, 0); this.u.uOlho.value.set(v.ox, v.oy, trava(Math.max(v.p, f), 0, 1), v.k);
   }
 }

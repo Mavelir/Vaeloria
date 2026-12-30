@@ -1,0 +1,12 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Mavelir HD</title><style>body{margin:0;background:#2b332c;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+// Estúdio: a Mavelir do Blender, em qualidade cheia, para conferir e comparar.
+import * as T from 'three';
+import { carrega, materiais } from './mavelir-hd.js';
+const render = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); render.setSize(innerWidth, innerHeight); render.shadowMap.enabled = true; render.shadowMap.type = T.PCFSoftShadowMap; render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05; document.body.append(render.domElement);
+const cena = new T.Scene(); cena.background = new T.Color('#3a443b'); const cam = new T.PerspectiveCamera(24, innerWidth / innerHeight, .02, 30);
+cena.add(new T.HemisphereLight('#dfe9ff', '#5a5038', 1.5)); const luz = (c, i, x, y, z, s) => { const l = new T.DirectionalLight(c, i); l.position.set(x, y, z); if (s) { l.castShadow = true; l.shadow.mapSize.set(2048, 2048); Object.assign(l.shadow.camera, { left: -1, right: 1, top: 1.8, bottom: -.2, near: .1, far: 9 }); l.shadow.bias = -.0004; l.shadow.normalBias = .006; } cena.add(l); }; luz('#ffe9cc', 2.6, -1.5, 2.6, 2.4, 1); luz('#cfe0ff', .7, 2.2, 1.6, 1.8); luz('#ffd9a8', 1.6, 1.2, 2.2, -2);
+const M = await materiais('modelos/mavelir-hd/texturas/'), boneca = await carrega('modelos/mavelir-hd/pecas/', M); cena.add(boneca.g);
+window.olha = (p, l, f = 24) => { cam.fov = f; cam.position.set(...p); cam.lookAt(...l); cam.updateProjectionMatrix(); render.render(cena, cam); }; Object.assign(window, { T, cena, cam, render, boneca, pronto: true }); olha([0, .9, 4.3], [0, .78, 0]);
+</script>
