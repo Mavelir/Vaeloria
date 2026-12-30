@@ -33,4 +33,5 @@ export const emCasa = (x, z, folga) => CASAS.some(c => Math.hypot(x - c.x, z - c
 // lojinhas e barracas também ocupam chão
 export const FEIRA = [[12.5, 4.6, 2.5], [10.6, -3.1, 2.4], [-10, 3.7, 2.4], [-13.9, 5.9, 2.5], [17.2, 6.4, 3], [-14.4, -5.6, 2.6], [15.8, -5.6, 3.3]];
 export const ocupa = (x, z, folga) => emCasa(x, z, folga) || FEIRA.some(f => Math.hypot(x - f[0], z - f[1]) < f[2]);
-export const livre = (x, z, folga = 0) => LUGARES.every(l => Math.hypot(x - l.x, z - l.z) > l.limpo + folga);
+export const RESERVA = []; // chão já tomado pelas plantas e pedras de cada lugar: [x, z, raio]
+export const livre = (x, z, folga = 0) => LUGARES.every(l => Math.hypot(x - l.x, z - l.z) > l.limpo + folga) && RESERVA.every(a => Math.hypot(x - a[0], z - a[1]) > a[2]);

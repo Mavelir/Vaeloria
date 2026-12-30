@@ -7,6 +7,7 @@ import { U, Oclusao, criaBlocos, criaGrama } from './blocos.js';
 import { criaRegioes } from './regioes.js';
 import { degrau } from './morro.js';
 import { criaVivos } from './vivos.js';
+import { criaFlora } from './flora.js';
 export function criaMundo(render) {
   const cena = new T.Scene(), oclusao = new Oclusao(render, cena), reg = criaRegioes(cena, oclusao), blocos = criaBlocos(cena, oclusao, reg.mPedra), grama = criaGrama(cena);
   const ceu = new T.Mesh(new T.SphereGeometry(300, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { a: { value: new T.Color('#3f86c4') }, b: { value: new T.Color('#ffdfae') }, uT: U.uT }, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -15,15 +16,15 @@ export function criaMundo(render) {
   const vivos = criaVivos(cena, reg, blocos); for (let i = 0; i < 42; i++) sorte();
   const vg = new T.BufferGeometry(), vp = new Float32Array(300 * 3); for (let i = 0; i < 300; i++) { const l = LUGARES[[3, 5, 1][i % 3]], x = l.x + sorte() * 34 - 17, z = l.z + sorte() * 34 - 17; vp.set([x, altura(x, z) + .4 + sorte() * 3, z], i * 3); } vg.setAttribute('position', new T.BufferAttribute(vp, 3)); const vagas = new T.Points(vg, new T.PointsMaterial({ map: brilho, size: .17, color: '#ffe88a', transparent: true, depthWrite: false, blending: T.AdditiveBlending })); cena.add(vagas);
   const lista = [], ant = new T.Vector3(); let tapadas = 0;
-  const perto = (x, z) => { lista.length = 0; blocos.perto(x, z, lista); return reg.perto(x, z, lista); };
-  const coletas = criaColetas(cena, reg.itens);
-  return { cena, vivos, aguas: reg.aguas, coletas, itens: reg.itens, assentos: reg.assentos, bilhete: reg.bilhete, portaCasa: reg.portaCasa, grama, sol, oclusao, blocos, aberto: true,
+  const perto = (x, z) => { lista.length = 0; blocos.perto(x, z, lista); flora?.perto(x, z, lista); return reg.perto(x, z, lista); };
+  const coletas = criaColetas(cena, reg.itens), flora = criaFlora(cena, { podeFlor: reg.podeFlor, solidos: reg.perto, itens: reg.itens });
+  return { cena, vivos, flora, aguas: reg.aguas, coletas, itens: reg.itens, assentos: reg.assentos, bilhete: reg.bilhete, portaCasa: reg.portaCasa, grama, sol, oclusao, blocos, aberto: true,
     chao(x, z, y) { let h = Math.max(altura(x, z), degrau(x, z)); for (const s of perto(x, z)) if (y > s.top - .35 && s.top > h && Math.hypot(x - s.x, z - s.z) < s.r + .1) h = s.top; return h; },
     empurra(p) { for (const s of perto(p.x, p.z)) { if (p.y > s.top - .35 || p.y + 1.5 < s.base) continue; const dx = p.x - s.x, dz = p.z - s.z, d = Math.hypot(dx, dz), m = s.r + .28; if (d < m && d > .001) { p.x = s.x + dx / d * m; p.z = s.z + dz / d * m; } } const r = Math.hypot(p.x, p.z); if (r > LIMITE) { p.x *= LIMITE / r; p.z *= LIMITE / r; } },
     tapa(x, y, z) { if (y < altura(x, z) + .22) return true; for (const s of perto(x, z)) if (s.r > .5 && y < s.top && y > s.base && Math.hypot(x - s.x, z - s.z) < s.r + .15) return true; return false; },
     funda: (x, z) => altura(x, z) < AGUA - .75,
     prepara(p) { blocos.anima(p, p, 999); },
-    anima(dt, t, p, olho) { coletas.anima(t, p); U.uT.value = t; U.uJog.value.copy(p); U.uOlho.value.copy(olho); ceu.position.set(p.x, 0, p.z); oclusao.anima(olho); blocos.anima(p, olho); tapadas = reg.anima(dt, t, olho); const q = 48 / 1536; sol.target.position.set(Math.round(p.x / q) * q, Math.round(p.y / q) * q, Math.round(p.z / q) * q); sol.position.copy(sol.target.position).add(dir);
+    anima(dt, t, p, olho) { coletas.anima(t, p); U.uT.value = t; U.uJog.value.copy(p); U.uOlho.value.copy(olho); ceu.position.set(p.x, 0, p.z); oclusao.anima(olho); blocos.anima(p, olho); tapadas = reg.anima(dt, t, olho); flora.anima(olho); const q = 48 / 1536; sol.target.position.set(Math.round(p.x / q) * q, Math.round(p.y / q) * q, Math.round(p.z / q) * q); sol.position.copy(sol.target.position).add(dir);
       vivos.anima(dt, t, p, Math.hypot(p.x - ant.x, p.z - ant.z) / Math.max(dt, .001), olho); ant.copy(p); vagas.material.opacity = .55 + Math.sin(t * 2.2) * .25; vagas.position.y = Math.sin(t * .6) * .25; },
     estat: () => ({ blocosVivos: blocos.estat.vivos, blocosTapados: blocos.estat.tapados, partesTapadas: tapadas }) };
 }
