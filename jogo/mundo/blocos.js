@@ -5,10 +5,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LADO, S, dado, ruido, altura, noCaminho, livre, ocupa } from './terreno.js';
 import { beira } from './morro.js';
 import { CAMADA, relevo, sssFolha } from '../efeitos.js';
-import { texArvore, texChao, pinta, amassa, copa } from './pintura.js';
+import { texChao, pinta, amassa } from './pintura.js';
 import { samambaia, margaridas } from './plantas.js';
+import { atlas, daMata, folhagem, VENTO, DETALHE } from './arvores.js';
 import { texTronco } from '../abertura/bosque.js';
-export const BLOCO = 32, LOD = [24, 62, 150], ALCANCE = 150;
+export const BLOCO = 32, LOD = [24, 62, 150], ALCANCE = 150, FIM = 140; // antes do último bloco, chão e árvores se desfazem na névoa
 export const U = { uT: { value: 0 }, uJog: { value: new T.Vector3() }, uAlt: { value: null }, uOlho: { value: new T.Vector3() } };
 
 // vento, grama que acompanha a personagem e troca de LOD pontilhada
@@ -17,13 +18,14 @@ export function vida(mat, op = {}) {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U); const [a, b] = op.lod || [0, 0];
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      uniform float uT; uniform vec3 uJog,uOlho; uniform sampler2D uAlt; varying float vLonge; ${op.grama || op.solta ? 'attribute vec4 aG;' : ''}${op.solta ? 'attribute vec3 aC;' : ''}`)
+      uniform float uT; uniform vec3 uJog,uOlho; uniform sampler2D uAlt; varying float vLonge; ${op.grama || op.solta ? 'attribute vec4 aG;' : ''}${op.solta ? 'attribute vec3 aC;' : ''} ${op.arv ? 'attribute vec4 aV;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 raizI=vec3(0.);
       #ifdef USE_INSTANCING
         raizI=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz;
       #endif
       vLonge=distance(raizI.xz,uOlho.xz);
+      ${op.arv ? VENTO : ''}
       ${op.vento ? `{ float f=uT*1.5+raizI.x*.35+raizI.z*.27; float q=${op.vento.toFixed(3)}*smoothstep(${(op.pe || 0).toFixed(2)},${((op.pe || 0) + (op.topo || 5)).toFixed(2)},position.y); transformed.x+=sin(f+position.y*.5)*q; transformed.z+=cos(f*.8+position.x)*q*.7; }` : ''}
       ${op.grama ? `{ const float L=46.; vec2 rel=mod(aG.xy-uJog.xz+L*.5,L)-L*.5; vec2 w=uJog.xz+rel; vec4 t=texture2D(uAlt,w/${LADO.toFixed(1)}+.5);
         float e=aG.z*t.g*(1.-smoothstep(L*.32,L*.5,length(rel))); float c=cos(aG.w),n=sin(aG.w); vec3 p=vec3(position.x*c-position.z*n,position.y,position.x*n+position.z*c)*e*1.1;
@@ -32,35 +34,53 @@ export function vida(mat, op = {}) {
       ${op.solta ? `{ const float L=46.; vec2 rel=mod(aG.xy-uJog.xz+L*.5,L)-L*.5,w=uJog.xz+rel; vec4 t=texture2D(uAlt,w/${LADO.toFixed(1)}+.5); float q=fract(aG.w*17.3),e=aG.z*step(q,t.b)*(1.-smoothstep(L*.34,L*.5,length(rel))); float a=aG.w; vec3 p=position*e; ${op.solta === 'cai' ? 'float k=fract(q*9.7+uT*(.05+.03*q)); a+=uT*(.7+q); float b=uT*(1.5+q)+q*40.; p.yz=mat2(cos(b),sin(b),-sin(b),cos(b))*p.yz; p.y+=6.5*(1.-k); p.xz+=vec2(sin(uT*.8+q*30.),cos(uT*.6+q*50.))*.5*(1.-k); { float pt=smoothstep(.7,2.,distance(vec3(w.x,t.r+6.5*(1.-k),w.y),uOlho)); p=mix(vec3(0.,-9.,0.),p,step(.35,pt)); }' : 'float b=(q-.5)*.5; p.yz=mat2(cos(b),sin(b),-sin(b),cos(b))*p.yz; p.y=max(p.y,0.)+.015;'} float c=cos(a),n=sin(a); p.xz=mat2(c,n,-n,c)*p.xz; transformed=vec3(w.x,t.r,w.y)+p; vColor*=aC; }` : ''}`);
     if (op.lod) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLonge;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       { float r=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); ${b ? `if(r<smoothstep(${(b - 4).toFixed(1)},${(b + 4).toFixed(1)},vLonge)) discard;` : ''} ${a ? `if(r>=smoothstep(${(a - 4).toFixed(1)},${(a + 4).toFixed(1)},vLonge)) discard;` : ''} }`);
-    if (op.folha) sssFolha(s);
+    if (op.arv) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      float folhaV=step(vMapUv.x,.5); { vec2 tx=vMapUv*1024.,dx=dFdx(tx),dy=dFdy(tx); diffuseColor.a*=1.+.28*max(0.,.5*log2(max(dot(dx,dx),dot(dy,dy)))); } /* de longe a copa não rareia */ ${op.det ? 'float pertoC=0.; vec2 detUv,detN=vec2(0.); ' + DETALHE : ''}`);
+    if (op.det) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', T.ShaderChunk.normal_fragment_maps.replaceAll('mapN.xy *= normalScale;', 'mapN.xy *= normalScale; mapN.xy += detN * 1.1;'));
+    if (op.folha) sssFolha(s); if (op.folha && op.arv) s.fragmentShader = s.fragmentShader.replace('diffuseColor.rgb*vec3(.95,1.08,.40)', 'diffuseColor.rgb*folhaV*vec3(.95,1.08,.40)');
     if (op.folha) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
   };
   return mat;
 }
 
+// folhas e casca no mesmo desenho; perto tem relevo, longe não precisa
+export const matArvore = (op = {}, relevo = true) => { const { map, normalMap } = atlas(), m = vida(new T.MeshStandardMaterial({ map, normalMap: relevo ? normalMap : null, vertexColors: true, alphaTest: .42, side: T.DoubleSide, roughness: .92 }), { arv: 1, folha: 1, ...(relevo && { det: 1 }), ...op }); m.userData.arv = 1; return m; };
+let mSom; export const sombraArvore = () => mSom ||= vida(new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: atlas().map, alphaTest: .42 }), { arv: 1 }); // a sombra balança junto
+
 // Occlusion culling: desenha uma caixa invisível e pergunta à placa se algum ponto dela apareceu.
-const caixaG = new T.BoxGeometry(1, 1, 1), caixaM = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide });
+// A resposta chega um ou dois quadros depois. Para nada piscar nas quinas, a caixa cresce conforme a câmera anda
+// e a resposta só vale enquanto a câmera não passou do que essa folga cobre.
+const caixaG = new T.BoxGeometry(1, 1, 1), fru = new T.Frustum(), mFru = new T.Matrix4(), caixaM = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: T.DoubleSide });
 export class Oclusao {
   constructor(render, cena) { this.gl = render.getContext(); this.ok = !!this.gl.createQuery; this.cena = cena; this.l = new Set(); this.ligada = true; }
   vigia(alvo, caixa, perto = 34) {
-    const gl = this.gl, m = new T.Mesh(caixaG, caixaM); caixa.getSize(m.scale); caixa.getCenter(m.position); m.renderOrder = 50; m.layers.set(CAMADA.caixas); const v = { alvo, m, caixa, perto, q: null, espera: false, visto: 0, tapado: false };
-    m.onBeforeRender = () => { v.visto = this.quadro; if (this.ok && !v.espera) { v.q ||= gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, v.q); v.abre = true; } }; m.onAfterRender = () => { if (v.abre) { gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); v.abre = false; v.espera = true; } };
+    const gl = this.gl, m = new T.Mesh(caixaG, caixaM); caixa.getSize(m.scale); caixa.getCenter(m.position); m.renderOrder = 50; m.layers.set(CAMADA.caixas); const v = { alvo, m, caixa, perto, q: null, espera: false, visto: 0, tapado: false, folga: 0, vale: null, tam: m.scale.clone(), raio: m.scale.length() / 2, p: new T.Vector3(), g: new T.Quaternion(), pp: new T.Vector3(), gp: new T.Quaternion(), fp: 0 };
+    m.onBeforeRender = (r, c, cam) => { this.cam = cam; v.visto = this.quadro; if (this.ok && !v.espera) { v.q ||= gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, v.q); v.abre = true; v.pp.copy(cam.position); v.gp.copy(cam.quaternion); v.fp = v.folga; } }; m.onAfterRender = () => { if (v.abre) { gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); v.abre = false; v.espera = true; } };
     this.cena.add(m); this.l.add(v); return v;
   }
   larga(v) { this.cena.remove(v.m); if (v.q) this.gl.deleteQuery(v.q); this.l.delete(v); }
-  anima(olho) { const gl = this.gl, ant = this.quadro || 0; this.quadro = ant + 1; for (const v of this.l) { if (v.espera && gl.getQueryParameter(v.q, gl.QUERY_RESULT_AVAILABLE)) { v.tapado = !gl.getQueryParameter(v.q, gl.QUERY_RESULT); v.espera = false; } v.m.visible = v.ligado !== false; if (!this.ligada || v.visto < ant || v.caixa.distanceToPoint(olho) < v.perto) v.tapado = false; } }
+  anima(olho) {
+    const gl = this.gl, ant = this.quadro || 0, cam = this.cam, PERTO = 3; this.quadro = ant + 1; // PERTO: a quina mais próxima que pode tapar a vista
+    this.passo = Math.max((this.passo || 0) * .55, this.olhoA ? Math.min(1.2, this.olhoA.distanceTo(olho)) : 0); (this.olhoA ||= new T.Vector3()).copy(olho);
+    if (cam) { cam.updateMatrixWorld(); fru.setFromProjectionMatrix(mFru.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); }
+    for (const v of this.l) {
+      if (v.espera && gl.getQueryParameter(v.q, gl.QUERY_RESULT_AVAILABLE)) { v.tapado = !gl.getQueryParameter(v.q, gl.QUERY_RESULT); v.espera = false; v.p.copy(v.pp); v.g.copy(v.gp); v.vale = v.fp; }
+      const d = v.caixa.distanceToPoint(olho); v.m.visible = v.ligado !== false; v.folga = this.passo < .004 ? 0 : Math.min(24, this.passo * 2.6 * (d + v.raio) / PERTO); v.m.scale.copy(v.tam).addScalar(v.folga * 2);
+      if (!this.ligada || v.visto < ant || d < v.perto + v.folga) v.tapado = false;
+      else if (v.tapado && cam) { if (v.p.distanceTo(olho) * (d + v.raio) / PERTO > v.vale + .02) v.tapado = false; /* andou mais do que a folga cobre */
+        else if (v.g.angleTo(cam.quaternion) > .003) for (let i = 0; i < 4; i++) if (fru.planes[i].distanceToPoint(v.m.position) < v.raio + v.folga) { v.tapado = false; break; } /* girou, e parte dela estava fora da tela */ }
+    }
+  }
 }
 
 export function criaBlocos(cena, oclusao, mPedra) {
-  const blocos = new Map(), o = new T.Object3D(), cor = new T.Color(), at = texArvore(), chao = texChao(); chao.repeat.set(12, 12);
-  const mArv = [[0, LOD[0]], [LOD[0], LOD[1]], [LOD[1], 0]].map(lod => vida(new T.MeshStandardMaterial({ map: at, alphaTest: .42, side: T.DoubleSide, roughness: .9 }), { vento: .16, pe: 2.5, folha: 1, lod }));
+  const blocos = new Map(), o = new T.Object3D(), cor = new T.Color(), chao = texChao(); chao.repeat.set(12, 12);
+  const mArv = [[0, LOD[0]], [LOD[0], LOD[1]], [LOD[1], FIM]].map((lod, i) => matArvore({ lod }, !i));
   const mTerra = new T.MeshStandardMaterial({ vertexColors: true, map: chao, normalMap: relevo(chao, 2.2), roughness: 1 }), mFlor = vida(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .7 }), { vento: .05, topo: .5, folha: 1, lod: [0, 48] });
-  mTerra.customProgramCacheKey = () => 'terra'; mTerra.onBeforeCompile = s => { s.uniforms.uT = U.uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xz;'); // ruído procedural: manchas, terra remexida e sombra de nuvem passando
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vW; uniform float uT; float hh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float rr(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+1.),f.x),f.y); }`).replace('#include <color_fragment>', `#include <color_fragment>\n{ float a=rr(vW*.75)*.5+rr(vW*2.1+7.)*.3+rr(vW*6.3)*.2; diffuseColor.rgb*=.74+a*.52; float te=smoothstep(.0,.12,diffuseColor.r-diffuseColor.g); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.22,1.1,.92),te*smoothstep(.62,.72,rr(vW*4.7+3.))*.55); float n=rr(vW*.028+uT*vec2(.022,.013))*.65+rr(vW*.07+uT*.03)*.35; diffuseColor.rgb*=1.-.24*smoothstep(.52,.68,n); }`); };
-  const tronco = (alt, k, lados, seg) => { const t = new T.CylinderGeometry(.17, .36, alt, lados, seg, true).translate(0, alt / 2, 0), p = t.attributes.position, u = t.attributes.uv; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / alt, pe = 1 + Math.max(0, .16 - y) * 5; p.setXYZ(i, p.getX(i) * pe + Math.sin(y * 3 + k) * .28, p.getY(i), p.getZ(i) * pe + Math.sin(y * 2.4 + k * 2) * .22 * y); u.setX(i, .54 + u.getX(i) * .42); } t.computeVertexNormals(); return t; };
-  const formas = [[5.2, [[0, 5.6, 0, 1.9], [1.3, 5, .5, 1.35], [-1.2, 5.2, -.5, 1.4], [.2, 6.9, -.2, 1.3], [-.2, 4.9, 1.3, 1.2]]], [6.4, [[0, 6.2, 0, 1.5], [.3, 7.6, 0, 1.35], [-.7, 5.4, .8, 1.2], [.9, 5.5, -.7, 1.15], [0, 8.8, 0, .9]]], [4.2, [[0, 4.4, 0, 1.8], [1.6, 4.1, -.4, 1.3], [-1.6, 4, .3, 1.35], [.1, 4.3, 1.5, 1.25], [0, 5.4, -.4, 1.2]]]];
-  const arv = formas.map(([alt, b], k) => [[9, 6, 24, .95], [6, 3, 8, 1.5], [4, 1, 3, 2.15]].map(([l, s, n, t]) => mergeGeometries([tronco(alt, k, l, s), copa(b, n, t)])));
-  const arb = [[14, .42], [5, .68]].map(([n, t]) => copa([[0, .45, 0, .62], [.5, .35, .2, .42], [-.45, .35, -.1, .45]], n, t)), mArb = [[0, LOD[0]], [LOD[0], LOD[1]]].map(lod => vida(new T.MeshStandardMaterial({ map: at, alphaTest: .42, side: T.DoubleSide, roughness: .9 }), { vento: .05, topo: 1, folha: 1, lod }));
+  mTerra.customProgramCacheKey = () => 'terra'; mTerra.onBeforeCompile = s => { s.uniforms.uT = U.uT; s.uniforms.uOlho = U.uOlho; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xz;'); // ruído procedural: manchas, terra remexida e sombra de nuvem passando
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vW; uniform float uT; uniform vec3 uOlho; float hh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float rr(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x),mix(hh(i+vec2(0,1)),hh(i+1.),f.x),f.y); }`).replace('#include <clipping_planes_fragment>', `{ float d=distance(vW,uOlho.xz); if(d>112.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<smoothstep(112.,146.,d)) discard; }`).replace('#include <color_fragment>', `#include <color_fragment>\n{ float a=rr(vW*.75)*.5+rr(vW*2.1+7.)*.3+rr(vW*6.3)*.2; diffuseColor.rgb*=.74+a*.52; float te=smoothstep(.0,.12,diffuseColor.r-diffuseColor.g); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.22,1.1,.92),te*smoothstep(.62,.72,rr(vW*4.7+3.))*.55); float n=rr(vW*.028+uT*vec2(.022,.013))*.65+rr(vW*.07+uT*.03)*.35; diffuseColor.rgb*=1.-.24*smoothstep(.52,.68,n); }`); };
+  const arv = daMata();
+  const arb = folhagem([[0, .42, 0, .56], [.48, .32, .2, .42], [-.42, .33, -.1, .44], [.05, .3, -.42, .4]], 15, .56, 77, [[1, 1], [3, 1.6]]), mArb = [[0, LOD[0]], [LOD[0], LOD[1]]].map((lod, i) => matArvore({ lod }, !i));
   const pedra = [2, 0].map(d => amassa(new T.IcosahedronGeometry(.6, d), .7));
   const petala = []; for (let i = 0; i < 6; i++) petala.push(pinta(new T.CircleGeometry(.055, 5).scale(1, 1.7, 1).translate(0, .095, 0).rotateX(-1.1).rotateY(i * Math.PI / 3).translate(0, .4, 0), c => c.setRGB(1, 1, 1)));
   // chão da mata: samambaias e troncos caídos
@@ -72,7 +92,7 @@ export function criaBlocos(cena, oclusao, mPedra) {
     for (let j = 0; j < m - 1; j++) for (let i = 0; i < m - 1; i++) { const k = j * m + i; id.push(k, k + m, k + 1, k + 1, k + m, k + m + 1); } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nn, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setAttribute('color', new T.Float32BufferAttribute(c, 3)); g.setIndex(id); return g;
   }
   function nasce(i, j) {
-    const r = dado(i * 7349 + j * 9151 + 77), x0 = i * BLOCO, z0 = j * BLOCO, g = new T.Group(), solidos = [], niveis = [[], [], []], b = { i, j, g, solidos, niveis, cx: x0 + BLOCO / 2, cz: z0 + BLOCO / 2 }, malha = (geo, m, l, ns, f, sombra) => { if (!l.length) return; const k = new T.InstancedMesh(geo, m, l.length); l.forEach((a, q) => { f(a); o.updateMatrix(); k.setMatrixAt(q, o.matrix); if (a.cor) k.setColorAt(q, a.cor); }); k.computeBoundingSphere(); k.castShadow = sombra; k.receiveShadow = true; g.add(k); ns.forEach(n => niveis[n].push(k)); };
+    const r = dado(i * 7349 + j * 9151 + 77), x0 = i * BLOCO, z0 = j * BLOCO, g = new T.Group(), solidos = [], niveis = [[], [], []], b = { i, j, g, solidos, niveis, cx: x0 + BLOCO / 2, cz: z0 + BLOCO / 2 }, malha = (geo, m, l, ns, f, sombra) => { if (!l.length) return; const k = new T.InstancedMesh(geo, m, l.length); l.forEach((a, q) => { f(a); o.updateMatrix(); k.setMatrixAt(q, o.matrix); if (a.cor) k.setColorAt(q, a.cor); }); k.computeBoundingSphere(); k.castShadow = sombra; k.receiveShadow = true; if (sombra && m.userData.arv) k.customDepthMaterial = sombraArvore(); g.add(k); ns.forEach(n => niveis[n].push(k)); };
     (Math.abs(i + .5) < 1 && Math.abs(j + .5) < 1 ? [56, 40, 16] : [32, 12, 5]).forEach((n, k) => { const t = new T.Mesh(chaoG(x0, z0, n), mTerra); t.receiveShadow = true; t.userData.chao = 1; g.add(t); niveis[k].push(t); }); let min = 99, max = -99; { const p = niveis[1][0].geometry.attributes.position; for (let k = 0; k < p.count; k++) { min = Math.min(min, p.getY(k)); max = Math.max(max, p.getY(k)); } }
     const ts = [r() * 3 | 0, r() * 3 | 0], la = [[], [], []], lb = [], lp = [], lf = [], ls = [], lt = [], lg = [];
     for (let a = 0; a < 6; a++) for (let c = 0; c < 6; c++) { const x = x0 + (a + r()) * BLOCO / 6, z = z0 + (c + r()) * BLOCO / 6, d = Math.hypot(x, z), s = r(), mata = .1 + S(.34, .6, ruido(x * .021 + 3, z * .021 + 8)) * .62 + S(185, 200, d) * .3, y = altura(x, z), t = r(), e = .85 + r() * .8, gi = r() * 6.28; if (d > 236 || !livre(x, z) || noCaminho(x, z) < 2.9 || y < .1) continue; if (s < mata) { la[ts[t > .7 ? 1 : 0]].push({ x, y: y - .1, z, e, gi, cor: (t > .955 ? cor.set('#ffc25a') : cor.setHSL(.2 + r() * .07, .35, .74 + r() * .2)).clone() }); solidos.push({ x, z, r: .42 * e, top: 99, base: -9 }); } else if (s < mata + .2) lb.push({ x, y, z, e: .6 + r() * .6, gi, cor: cor.setHSL(.23 + r() * .08, .4, .72).clone() }); }

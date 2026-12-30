@@ -3,7 +3,9 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CASAS, S, dado, ruido, altura } from './terreno.js';
 import { naEscada } from './morro.js';
-import { tela, texArvore, amassa, copa, funde } from './pintura.js';
+import { tela, amassa, copa, funde } from './pintura.js';
+import { matArvore } from './blocos.js';
+import { folhagem } from './arvores.js';
 import { feitoDe } from './superficies.js';
 import { vida } from './blocos.js';
 import { pano, ripa, galho, espiral, cone, forro } from './formas.js';
@@ -21,7 +23,7 @@ export function duasAguas({ L = 2.98, T0 = 6.5, B = 1.62, z0 = -2.75, z1 = 2.5, 
 
 export function criaCasas(X, K) {
   const { cena, parte, peca, solido, observa, pousos, janelas, chamines, casaNoControle } = X, { std, telhado, mParede, mReboco, mViga, mDeck, enfeite, mPorta, mPet, lanterna, arcoP, mMuro } = K, m = { ...X.m, mPedra: mMuro }, DS = T.DoubleSide;
-  const mPedraC = mMuro, tArv = texArvore(), mTronco = feitoDe('tronco', '#fff'), mCopa = vida(std('#b9dcae', { map: tArv, alphaTest: .42, side: DS, roughness: .9 }), { vento: .1, pe: 6, folha: 1 });
+  const mPedraC = mMuro, mTronco = feitoDe('tronco', '#fff'), mCopa = matArvore({}, false);
   const mChapeu = feitoDe('chapeu', '#fff', { side: DS }), mGrama = feitoDe('grama', '#fff', { side: DS }), mEnx = feitoDe('enxaimel', '#fff', { side: DS });
   let bilhete, portaCasa;
 
@@ -80,7 +82,7 @@ export function criaCasas(X, K) {
     arvore({ a, b, W, ic, mT, mE, sol }) {
       sol(0, 0, 1.85, 9); sol(0, .4, 2.7, 6.4, 3.4); for (const [q, d] of [[.9, 2.2], [2.4, 2.3], [-2.3, 2.3], [-1, 2.25]]) sol(Math.sin(q) * d, Math.cos(q) * d, .45, .6); sol(0, 2.6, .9, .13);
       const nos = [[0, 10.6, -.5, 2.7], [3, 8.9, -.2, 2.1], [-3, 9.1, -.3, 2.2], [.4, 8.8, -3, 2.1], [1.6, 11.8, -1, 1.8], [-1.6, 11.6, .1, 1.8], [-2.6, 7.4, -2.2, 1.4], [2.8, 7.2, -2, 1.4]], D = duasAguas({ L: 1.75, T0: 3.5, B: 1.45, z0: -1.4, z1: 1.55, ponta: .7, sela: .3, aba: .2 });
-      b.forEach((g, k) => { peca(galho([[0, -.6, 0], [0, .8, 0], [.12, 2.6, -.1], [-.15, 4.6, -.35], [.1, 6.6, -.5], [0, 9.6, -.5]], 1.95, .5, k ? 9 : 20, k ? 7 : 18), mTronco, 0, 0, 0, g, !k); if (!k) for (const [q, R] of [[.75, .5], [1.7, .55], [2.6, .5], [3.6, .55], [4.6, .5], [5.5, .5]]) peca(galho([[Math.sin(q) * 3.1, -.45, Math.cos(q) * 3.1], [Math.sin(q) * 2.2, .1, Math.cos(q) * 2.2], [Math.sin(q) * 1.55, .8, Math.cos(q) * 1.55], [Math.sin(q) * 1.1, 2.3, Math.cos(q) * 1.1]], .16, R, 8, 8), mTronco, 0, 0, 0, g); for (const [i, h] of [[1, 6], [2, 6.2], [3, 6.4], [6, 5.4], [7, 5.3]]) peca(galho([[0, h, -.4], [nos[i][0] * .5, h + 1, nos[i][2] * .5], [nos[i][0] * .85, nos[i][1] - .3, nos[i][2] * .85]], .34, .1, k ? 5 : 8, k ? 3 : 8), mTronco, 0, 0, 0, g, !k); peca(copa(nos, k ? 14 : 40, k ? 1.5 : .95), mCopa, 0, 0, 0, g, !k);
+      b.forEach((g, k) => { peca(galho([[0, -.6, 0], [0, .8, 0], [.12, 2.6, -.1], [-.15, 4.6, -.35], [.1, 6.6, -.5], [0, 9.6, -.5]], 1.95, .5, k ? 9 : 20, k ? 7 : 18), mTronco, 0, 0, 0, g, !k); if (!k) for (const [q, R] of [[.75, .5], [1.7, .55], [2.6, .5], [3.6, .55], [4.6, .5], [5.5, .5]]) peca(galho([[Math.sin(q) * 3.1, -.45, Math.cos(q) * 3.1], [Math.sin(q) * 2.2, .1, Math.cos(q) * 2.2], [Math.sin(q) * 1.55, .8, Math.cos(q) * 1.55], [Math.sin(q) * 1.1, 2.3, Math.cos(q) * 1.1]], .16, R, 8, 8), mTronco, 0, 0, 0, g); for (const [i, h] of [[1, 6], [2, 6.2], [3, 6.4], [6, 5.4], [7, 5.3]]) peca(galho([[0, h, -.4], [nos[i][0] * .5, h + 1, nos[i][2] * .5], [nos[i][0] * .85, nos[i][1] - .3, nos[i][2] * .85]], .34, .1, k ? 5 : 8, k ? 3 : 8), mTronco, 0, 0, 0, g, !k); peca(folhagem(nos.map(([x, y, z, R], i) => [x, y, z, R, .7, i * .13]), 46, 1.4, 55, [k ? [4, 1.9] : [1, 1]])[0], mCopa, 0, 0, 0, g, !k);
         const q = new T.Group(); q.position.set(0, 3.75, 1.05); g.add(q); peca(new T.CylinderGeometry(2.6, 2.45, .2, k ? 12 : 30), mDeck, 0, -.1, -.6, q, !k); peca(D.pele(k ? 4 : 10, k ? 3 : 8), mT, 0, .1, 0, q, !k); peca(D.empena(1.2, k ? 4 : 9), mParede, 0, .1, 0, q, false); for (const s of [-1, 1]) peca(new T.BoxGeometry(.1, 1.75, 2.4), mReboco, s * 1.38, .82, 0, q, false); });
       const q = new T.Group(); q.position.set(0, 3.85, 1.05); a.add(q); beiras(q, D, mE, { c: .7 }); { const p = D.pt(0, 1); curl(q, 0, p[1], p[2], .7); pousos.push(W(0, p[1] + 4.45, p[2] + .95)); } janela(b, W, ic, 0, 5.1, 2.28, 0, .42); for (const s of [-1, 1]) janela(b, W, ic, s * 1.45, 4.85, 1.05, s * Math.PI / 2, .3); emblema(q, mT, 2.35, 1.3, .22);
       for (const i of F(20)) { const w = i / 20 * TAU, x = Math.sin(w) * 2.5, z = Math.cos(w) * 2.5 + .45; peca(new T.CylinderGeometry(.035, .04, .75, 5), mViga, x, 4.1, z, a, false); } peca(new T.TorusGeometry(2.5, .04, 5, 40).rotateX(1.571), mViga, 0, 4.46, .45, a, false); for (const w of [.6, -.6, 1.9, -1.9]) peca(ripa([[Math.sin(w) * 1.2, 2.3, Math.cos(w) * 1.2], [Math.sin(w) * 2.2, 3.6, Math.cos(w) * 2.2 + .4]], [Math.cos(w), 0, -Math.sin(w)], .16, .18), mViga, 0, 0, 0, a);

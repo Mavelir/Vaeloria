@@ -5,7 +5,7 @@ import { dado, S } from './terreno.js';
 const mix = (a, b, k) => a + (b - a) * k, trava = v => v < 0 ? 0 : v > 1 ? 1 : v, N = 512, M = N - 1;
 
 // ---------- ruído que emenda nas bordas ----------
-const nuvem = (w, h, px, py, s, o) => {
+export const nuvem = (w, h, px, py, s, o) => {
   const out = new Float32Array(w * h); let a = .5, tot = 0;
   for (let k = 0; k < o; k++, px *= 2, py *= 2, a *= .5) { const R = dado(s * 77 + k), g = Float32Array.from({ length: px * py }, R), X = new Int32Array(w), U = new Float32Array(w); tot += a; for (let x = 0; x < w; x++) { const f = x / w * px; X[x] = f; const t = f - X[x]; U[x] = t * t * (3 - 2 * t); }
     for (let y = 0; y < h; y++) { const f = y / h * py, j = f | 0, t = f - j, v = t * t * (3 - 2 * t), A = j * px, B = (j + 1) % py * px; for (let x = 0; x < w; x++) { const i = X[x], i1 = (i + 1) % px, u = U[x], p = g[A + i], q = g[B + i], c = p + (g[A + i1] - p) * u; out[y * w + x] += a * (c + (q + (g[B + i1] - q) * u - c) * v); } } }
