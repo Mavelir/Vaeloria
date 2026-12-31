@@ -5,7 +5,8 @@ import { LUGARES, TRILHAS, CASAS, LOJAS, CASINHAS, BARRACAS, PAPEL } from './mun
 export const QUADRO = { x0: 0, z0: 0, w: 1344, h: 756 }, QUADRO_CASA = { x0: -8.6, z0: -3.8, w: 18.2, h: 17 };
 export const NOMES = { quarto: 'Quarto', corredor: 'Corredor', sala: 'Sala', liven: 'Liven', zarri: 'Zarri', myra: 'Myra', banheiro: 'Banho', cozinha: 'Cozinha' };
 const TAU = Math.PI * 2, trava = (v, a, b) => Math.min(b, Math.max(a, v)), pinturas = {};
-const leva = async n => { try { const r = await fetch(new URL(`./arte/${n}.webp`, import.meta.url)); const b = await r.blob(); pinturas[n] = await createImageBitmap(b); if (n === 'mapa-vaeloria') pinturas.pequena = await createImageBitmap(pinturas[n], { resizeWidth: 2016, resizeHeight: 1134, resizeQuality: 'high' }); } catch (e) { console.warn('mapa', n, e); } };
+// se a internet falhar no meio, tenta de novo até a pintura chegar (cada vez com mais calma)
+const leva = async (n, vez = 0) => { try { const r = await fetch(new URL(`./arte/${n}.webp`, import.meta.url), { signal: AbortSignal.timeout(60000) }); if (!r.ok) throw Error(r.status); const b = await r.blob(); pinturas[n] = await createImageBitmap(b); if (n === 'mapa-vaeloria') pinturas.pequena = await createImageBitmap(pinturas[n], { resizeWidth: 2016, resizeHeight: 1134, resizeQuality: 'high' }); } catch (e) { console.warn('mapa', n, vez, e); setTimeout(leva, Math.min(30000, 1500 * 2 ** vez), n, vez + 1); } };
 let indo; export const carregaMapas = () => indo ||= Promise.all([leva('mapa-vaeloria'), leva('mapa-casa')]);
 
 // --- do mundo para a pintura: a pintura não é uma planta, então cada lugar e cada curva de trilha tem o seu ponto nela,
@@ -31,6 +32,7 @@ const fundo = (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w
 // (cx, cz) = centro, nas medidas do mapa; e = pontos de tela por medida; m = tamanho dos sinais; t = tempo
 export function desenhaMundo(c, { w, h, cx, cz, e, m, nomes, vistos, onde, t = 0 }) {
   const X = x => (x - cx) * e + w / 2, Z = z => (z - cz) * e + h / 2, a = nomes ? pinturas['mapa-vaeloria'] : pinturas.pequena, Q = QUADRO; fundo(c, w, h); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; if (a) c.drawImage(a, X(0), Z(0), Q.w * e, Q.h * e);
+  else if (nomes) letra(c, 'Abrindo o mapa…', w / 2, h / 2, 22 * m);
   nuvem ||= fazNuvem(); const some = l => l.id !== 'vila' && !vistos.includes(l.id);
   if (nomes) { // luzinhas que correm pelas trilhas, da vila para fora
     c.save(); c.globalCompositeOperation = 'lighter'; CAMINHOS.forEach(({ p, d, total }, k) => { for (let q = 0; q < 2; q++) { const v = (t * 26 + k * 31 + q * total / 2) % total; let i = 1; while (d[i] < v) i++; const u = (v - d[i - 1]) / (d[i] - d[i - 1]), f = Math.sin(v / total * Math.PI), px = X(p[i - 1][0] + (p[i][0] - p[i - 1][0]) * u), pz = Z(p[i - 1][1] + (p[i][1] - p[i - 1][1]) * u), r = 13 * m, g = c.createRadialGradient(px, pz, 0, px, pz, r); g.addColorStop(0, `rgba(255,240,180,${.9 * f})`); g.addColorStop(.3, `rgba(255,200,96,${.4 * f})`); g.addColorStop(1, 'rgba(255,180,60,0)'); c.fillStyle = g; c.fillRect(px - r, pz - r, r * 2, r * 2); } }); c.restore();
