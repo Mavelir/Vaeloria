@@ -8,7 +8,7 @@ const { floor, min, max, hypot, abs, ceil } = Math, chave = (i, j) => (i + 512) 
 
 // ---------- consulta ----------
 export class Bloqueio {
-  constructor() { this.m = new Map(); this.ant = null; this.bom = new T.Vector3(); this.cunha = 0; }
+  constructor() { this.m = new Map(); this.parada = 0; this.ant = null; this.bom = new T.Vector3(); this.cunha = 0; }
   async abre(arq = '../arte/solidos.bin') {
     const r = await fetch(new URL(arq, import.meta.url)); if (!r.ok) throw new Error('solidos ' + r.status); const b = await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), h = new Int32Array(b, 0, 1)[0];
     for (let k = 0, o = 4; k < h; k++) { const q = new Int16Array(b, o, 2), base = new Float32Array(b, o + 4, 1)[0]; this.m.set(chave(q[0], q[1]), { base, d: new Uint32Array(b, o + 8, N * N * 2) }); o += 8 + N * N * 8; } return this;
@@ -32,19 +32,23 @@ export class Bloqueio {
   // anda de pedacinho em pedacinho: encosta, escorrega pela lateral e nunca passa para o outro lado
   move(p, chao) {
     if (!this.m.size) return; const a = this.ant, s = this.s ||= {}; if (!a) { this.ant = p.clone(); if (!this.livre(p.x, p.z, p.y)) this.solta(p, chao); this.ant.copy(p); return; }
-    const X = p.x, Z = p.z, dx = X - a.x, dz = Z - a.z, d = hypot(dx, dz); if (d > 1.6) { this.tem = false; if (!this.livre(X, Z, p.y)) this.solta(p, chao); a.copy(p); return; }
+    const X = p.x, Z = p.z, dx = X - a.x, dz = Z - a.z, d = hypot(dx, dz); if (d > 1.6) { this.tem = false; if (this.trilha) this.trilha.length = 0; if (!this.livre(X, Z, p.y)) this.solta(p, chao); a.copy(p); return; }
     const n = max(1, ceil(d / .09)); let x = a.x, z = a.z, f0 = this.aperto(x, z, p.y);
     for (let k = 0; k < n; k++) {
       let nx = x + dx / n, nz = z + dz / n, f = 0; for (let v = 0; v < 4; v++) { f = this.aperto(nx, nz, p.y, s); if (f < .012) break; const e = min(f, .10); nx += s.x * e; nz += s.z * e; }
       if (f >= .012 && f > f0 - .002) { let ok = false; for (const [ex, ez] of [[dx / n, 0], [0, dz / n]]) if ((ex || ez) && this.aperto(x + ex, z + ez, p.y) <= max(.012, f0 - .002)) { nx = x + ex; nz = z + ez; ok = true; break; } if (!ok) { nx = x; nz = z; } }
       x = nx; z = nz; f0 = this.aperto(x, z, p.y);
     }
-    p.x = x; p.z = z; if (f0 > .06) { this.preso = (this.preso || 0) + 1; if (this.preso > 2) { this.solta(p, chao); this.preso = 0; } } else this.preso = 0; this.folga = f0 < .012; a.copy(p);
+    p.x = x; p.z = z; if (f0 > .06) { this.preso = (this.preso || 0) + 1; if (this.preso > 2) { this.solta(p, chao); this.preso = 0; } } else this.preso = 0; this.folga = f0 < .012; this.vao(p, chao, d > .004); a.copy(p);
   }
   // e: quanto um tronco ou arbusto ainda a empurra. Espremida entre os dois, volta para o último lugar folgado
   confere(p, chao, e) { if (e < .02 && this.folga) { this.bom.copy(p); this.tem = true; } if (e > .05) { if (++this.cunha > 8) { this.solta(p, chao); this.ant?.copy(p); this.cunha = 0; } } else this.cunha = 0; }
   // se nasceu ou levantou dentro de alguma coisa, vai para o lugar livre mais perto
-  solta(p, chao) { const b = this.bom; if (this.tem && hypot(p.x - b.x, p.z - b.z) < 3 && abs(p.y - b.y) < 2.5 && this.livre(b.x, b.z, b.y)) { p.x = b.x; p.z = b.z; return true; } for (let r = .1; r < 2.4; r += .1) { const n = ceil(r * 40); for (let k = 0; k < n; k++) { const t = k / n * 6.2832, x = p.x + Math.cos(t) * r, z = p.z + Math.sin(t) * r, y = chao ? chao(x, z, p.y + .1) : p.y; if (abs(y - p.y) < .5 && this.livre(x, z, y)) { p.x = x; p.z = z; return true; } } } return false; }
+  // dá para sair andando daqui? procura caminho até quase um metro de distância
+  aberto(x, z, y, chao) { const e = .16, visto = new Set(['0,0']), fila = [[0, 0, y]]; for (let n = 0; n < fila.length && n < 130; n++) { const [i, j, h] = fila[n]; if (hypot(i, j) * e > .95) return true; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b, k = u + ',' + v; if (visto.has(k)) continue; visto.add(k); const X = x + u * e, Z = z + v * e, H = chao ? chao(X, Z, h + .1) : h; if (H - h < .5 && this.livre(X, Z, max(H, h - .4))) fila.push([u, v, H]); } } return false; }
+  // presa num vão: tenta andar e não sai do lugar. Volta para o último ponto por onde passou com folga
+  vao(p, chao, pediu) { const m = this.marca ||= p.clone(), t = this.trilha ||= []; if (hypot(p.x - m.x, p.z - m.z) > .4) { m.copy(p); this.parada = 0; if (this.folga) { t.push(p.clone()); if (t.length > 8) t.shift(); } return; } if (!pediu || ++this.parada < 45) return; this.parada = 0; if (this.aberto(p.x, p.z, p.y, chao)) return; while (t.length) { const q = t.pop(); if (hypot(p.x - q.x, p.z - q.z) < 5 && this.livre(q.x, q.z, q.y) && this.aberto(q.x, q.z, q.y, chao)) { p.copy(q); this.ant?.copy(p); m.copy(p); return; } } this.tem = false; this.solta(p, chao); this.ant?.copy(p); m.copy(p); }
+  solta(p, chao) { const b = this.bom; let res = null; if (this.tem && hypot(p.x - b.x, p.z - b.z) < 3 && abs(p.y - b.y) < 2.5 && this.livre(b.x, b.z, b.y)) { p.x = b.x; p.z = b.z; return true; } for (let r = .1; r < 2.4; r += .1) { const n = ceil(r * 40); for (let k = 0; k < n; k++) { const t = k / n * 6.2832, x = p.x + Math.cos(t) * r, z = p.z + Math.sin(t) * r, y = chao ? chao(x, z, p.y + .1) : p.y; if (abs(y - p.y) < .5 && this.livre(x, z, y)) { if (!res) res = [x, z]; else if (hypot(x - res[2], z - res[3]) < .22) continue; res[2] = x; res[3] = z; if (!this.aberto(x, z, y, chao)) continue; p.x = x; p.z = z; return true; } } } if (res) { p.x = res[0]; p.z = res[1]; return true; } return false; }
   // altura de quem pisa em cima: a média dos topos em volta do pé, para subir liso
   pisa(x, z, y, h) { let m = 0, n = 0, alto = -99; const i = floor(x / C), j = floor(z / C); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) { const t = this.topo(i + a, j + b, y + PASSO); m += max(h, t); n++; if (!a && !b) alto = t; } if (alto <= h + .05) return h; const q = max(h, m / n - .03); return this.aperto(x, z, q) < .06 ? q : h; /* só pisa onde o corpo cabe */ }
 }

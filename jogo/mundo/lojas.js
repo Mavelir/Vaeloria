@@ -1,12 +1,11 @@
 // As cinco lojas da fonte, criadas a partir das referências: padaria, ferraria e tecelaria aqui; botica e livraria em sobrados.js.
 // Cada uma recebe a (estrutura de perto), l (versão de longe) e p (miudeza, que só aparece de perto), já de frente para +z.
 import * as T from 'three';
-import { criaKit } from './kit.js';
 import { sobrados } from './sobrados.js';
 const PI = Math.PI, { sin, cos } = Math;
 
-export function lojasNovas(X, K, f) {
-  const { chamines, janelas, pousos } = X, fogos = X.fogos, k = criaKit(X, K, f), { M, r, entre, F, sim, grupo, bloco, pau, braco, pedra, cunhal, arco, furada, duas, cobre, empena, chamine, vidro, janela, tabuado, portaReta, portaArco, degraus, calcada, enxaimel, placa, luzinha, torno, barril, tina, cesto, saco, caixote, lenha, mesa, pote, folhas, hera, vasoPendente, pao, meada, tecidoPendurado, dobrado, carretel, novelo, roda, caldeirao, toldoDe, galho, espiral, ripa, pano, lanterna } = k;
+export function lojasNovas(X, K, k) {
+  const { chamines, janelas, pousos } = X, fogos = X.fogos, { M, r, entre, F, sim, grupo, bloco, pau, braco, pedra, cunhal, arco, furada, duas, cobre, empena, chamine, vidro, janela, tabuado, portaReta, portaArco, degraus, calcada, enxaimel, placa, luzinha, torno, barril, tina, cesto, saco, caixote, lenha, mesa, pote, folhas, hera, vasoPendente, pao, meada, tecidoPendurado, dobrado, carretel, novelo, roda, caldeirao, toldoDe, galho, espiral, ripa, pano, lanterna } = k;
   const cor = M.cor, giz = (x, s, y = PI) => [cos(y) * x, s];
 
   // ferramentas de ferro com cabo, deitadas ou penduradas

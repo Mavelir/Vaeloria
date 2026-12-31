@@ -6,7 +6,8 @@ import { U as MUNDO } from '../mundo/blocos.js';
 import { aguaRica } from '../agua.js';
 import { CAMADA } from '../efeitos.js';
 import { folhaSeca, galhinho, samambaia } from '../mundo/plantas.js';
-import { texTerra, texTronco, texPedra, texRosa, arvoreRosa, pedra, cogumelo, matCogumelo, orelha, criaCeu, macia, atravessa, tubo, tufos } from './bosque.js';
+import { texTerra, texTronco, texPedra, texRosa, arvoreRosa, pedra, criaCeu, macia, atravessa, tubo, tufos } from './bosque.js';
+import { cogumelo, matCogumelo, orelha } from './cogumelos.js';
 import { dado, ruido, S } from '../mundo/terreno.js';
 import { trilha, adiante, rumo as rumo0 } from './roteiro.js';
 const R = dado(41), V = (...a) => new T.Vector3(...a);
@@ -70,7 +71,7 @@ export async function criaFloresta(render, efeitos, folga = () => new Promise(r 
   
   const moita = (x, z, e) => { if (A.some(a => Math.hypot(a.x - x, a.z - z) < 1.15 * a.e) || Math.hypot(x - LAGO.x, z - LAGO.z) < LAGO.r * 1.05) return; moitas.push({ x, z, e, y: chaoY(x, z) }); for (let i = 0, n = 3 + (R() * 4 | 0); i < n; i++) { const a = R() * 6.28, d = i ? (.16 + R() * .3) * e : 0; pes.push({ x: x + Math.cos(a) * d, z: z + Math.sin(a) * d, e: e * (i ? .35 + R() * .55 : 1.15), g: R() * 6, i: (R() - .5) * .35, j: (R() - .5) * .35 }); } };
   for (let i = 0; i < 17; i++) { const p = trilha(4.5 + i * 1.35), l = i % 2 ? 1 : -1; moita(p.x + l * (.95 + R() * .8), p.z + (R() - .5) * .8, .7 + R() * .6); if (i % 3 === 1) moita(p.x - l * (3 + R() * 2.4), p.z, 1 + R() * .7); } for (const [f, l, e] of [[3.1, -1.25, .85], [4.3, .62, .6], [5.1, 2.5, 1.1], [4.7, -2.6, 1.2], [9.5, 3.2, 1.5], [10.5, 5.2, 1.3]]) { const p = adiante(46, f, l); moita(p.x, p.z, e); }
-  pes.forEach((a, i) => poeCog(i % 3 ? 'azul' : 'sino', { ...a, e: a.e * .34 })); for (const a of GIG) if (a.n === 'azul' || a.n === 'sino') moitas.push({ x: a.x, z: a.z, y: chaoY(a.x, a.z), e: a.e * .95, grande: 1 }); for (const n in mesa) { const l = mesa[n], m = deCogu(n === 'azul' || n === 'sino' ? 1 : 0, U); [1, 2].forEach(k => { const q = l.filter((_, i) => i % 2 === k - 1); if (q.length) inst(cogumelo(n, k), m, q); }); } await folga();
+  pes.forEach((a, i) => poeCog(i % 3 ? 'azul' : 'sino', { ...a, e: a.e * .34 })); for (const a of GIG) if (a.n === 'azul' || a.n === 'sino') moitas.push({ x: a.x, z: a.z, y: chaoY(a.x, a.z), e: a.e * .95, grande: 1 }); for (const n in mesa) { const l = mesa[n], m = deCogu(n === 'azul' || n === 'sino' ? 1 : 0, U); for (const fino of [true, false]) { const q = l.filter(a => (a.e >= .7) === fino), v = fino ? 3 : 2; for (let k = 0; k < v; k++) { const w = q.filter((_, i) => i % v === k); if (w.length) inst(cogumelo(n, k + 1, fino), m, w); } } await folga(); }
   // orelhas-de-pau subindo pelos troncos
   { const l = []; A.slice(0, 26).forEach((a, i) => { if (i % 2) return; const g0 = R() * 6.28, M = moldes[a.m]; for (let k = 0; k < 7; k++) { const g = g0 + (R() - .5) * 1.5, y = .5 + k * .24 + R() * .2, pe = Math.max(0, 1 - y / 1.9), rr = M.r * (1 - y / 26) * (1 + pe * pe * (.75 + .55 * Math.cos(g * 5 + M.sem))) * .9, [cx, cz] = M.curva(y), lx = (Math.cos(g) * rr + cx) * a.e, lz = (Math.sin(g) * rr + cz) * a.e, c = Math.cos(a.g), n = Math.sin(a.g); l.push({ x: a.x + lx * c + lz * n, y: chaoY(a.x, a.z) + (y - .25) * a.e, z: a.z - lx * n + lz * c, g: a.g + 1.571 - g, e: (.2 + R() ** 2 * .5) * (1.15 - k * .09), i: .1, j: (R() - .5) * .2 }); } }); inst(orelha(), deCogu(0, U), l); }
   // pedras com musgo: grandes à beira da trilha, em volta da água, e pedrinhas
