@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { LADO, S, dado, ruido, altura, noCaminho, ocupa } from './terreno.js';
 import { beira, dentro, naEscada, noRiacho, PATAMARES } from './morro.js';
+import { pisoEm } from './mata.js';
 import { CAMADA, sssFolha } from '../efeitos.js';
 const C = 3.9, ALCANCE = 30, RASTRO = 7, A = .15, B = .4, TAU = Math.PI * 2, mix = (a, b, k) => a + (b - a) * k; // A e B: a parte dos fios que chega ao longe e ao meio
 
@@ -28,7 +29,7 @@ export function texRelva() {
 // ---------- mapa do chão: altura, quanto de grama nasce, quanto de folha seca, manchas ----------
 function mapaDoChao() {
   const N = 512, d = new Uint16Array(N * N * 4), hf = T.DataUtils.toHalfFloat, tem = new Float32Array(N * N);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = ((i + .5) / N - .5) * LADO, z = ((j + .5) / N - .5) * LADO; const k0 = (j * N + i) * 4; d[k0 + 3] = hf(ruido(x * .33 + 4, z * .33 + 4)); if (Math.hypot(x, z) > 236) continue; const h = altura(x, z), k = (j * N + i) * 4; d[k] = hf(h); d[k + 1] = hf(tem[j * N + i] = S(.8, 2, noCaminho(x, z)) * S(-.05, .3, h) * (ocupa(x, z, 4.4) || beira(x, z) < 1.3 || Math.hypot(x + 4.4, z - 8.7) < 2.3 ? 0 : 1) * (.5 + ruido(x * .3, z * .3) * .8)); d[k + 2] = hf((ocupa(x, z, 4.2) || Math.hypot(x, z) < 5 || h < 0 ? 0 : 1) * (.45 + S(.34, .6, ruido(x * .021 + 3, z * .021 + 8)) * .55)); /* folhas secas: mais onde a mata fecha */ }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = ((i + .5) / N - .5) * LADO, z = ((j + .5) / N - .5) * LADO; const k0 = (j * N + i) * 4; d[k0 + 3] = hf(ruido(x * .33 + 4, z * .33 + 4)); if (Math.hypot(x, z) > 236) continue; const h = altura(x, z), k = (j * N + i) * 4, [fo] = pisoEm(x, z), ralo = 1 - .97 * S(.22, .50, fo + (ruido(x * .9 + 2, z * .9) - .5) * .45); d[k] = hf(h); /* onde a folha seca cobre, sobra só um tufo aqui e outro ali */ d[k + 1] = hf(tem[j * N + i] = S(.8, 2, noCaminho(x, z)) * S(-.05, .3, h) * (ocupa(x, z, 4.4) || beira(x, z) < 1.3 || Math.hypot(x + 4.4, z - 8.7) < 2.3 ? 0 : 1) * (.5 + ruido(x * .3, z * .3) * .8) * ralo); d[k + 2] = hf((ocupa(x, z, 4.2) || Math.hypot(x, z) < 5 || h < 0 ? 0 : 1) * (.07 + .93 * fo)); /* folhas secas: mais onde a mata fecha */ }
   const t = new T.DataTexture(d, N, N, T.RGBAFormat, T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true;
   const nasce = (i, j) => { const q = v => Math.min(N - 1, Math.max(0, v / LADO * N + N / 2 | 0)); for (let z = q(j * C) - 1; z <= q((j + 1) * C) + 1; z++) for (let x = q(i * C) - 1; x <= q((i + 1) * C) + 1; x++) if (tem[Math.min(N - 1, Math.max(0, z)) * N + Math.min(N - 1, Math.max(0, x))] > .04) return true; return false; };
   return { t, nasce };
