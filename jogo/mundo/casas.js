@@ -24,7 +24,7 @@ export function duasAguas({ L = 2.98, T0 = 6.5, B = 1.62, z0 = -2.75, z1 = 2.5, 
 
 export function criaCasas(X, K) {
   const { cena, parte, peca, solido, observa, pousos, janelas, chamines, casaNoControle } = X, { std, telhado, mParede, mReboco, mViga, mDeck, enfeite, mPorta, mPet, lanterna, arcoP, mMuro } = K, m = { ...X.m, mPedra: mMuro }, DS = T.DoubleSide;
-  const mPedraC = mMuro, mTronco = feitoDe('tronco', '#fff'), mCopa = matArvore({}, false);
+  const mPedraC = mMuro, mTronco = feitoDe('tronco', '#fff'), mCopa = matArvore({ abre: 1 }, false);
   const mChapeu = feitoDe('chapeu', '#fff', { side: DS }), mGrama = feitoDe('grama', '#fff', { side: DS }), mEnx = feitoDe('enxaimel', '#fff', { side: DS });
   let bilhete, portaCasa;
 

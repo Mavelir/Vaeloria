@@ -8,6 +8,8 @@ import { tela, madeira, texArvore, brilho, pinta, amassa, copa, funde } from './
 import { feitoDe } from './superficies.js';
 import { matArvore, sombraArvore, U, vida } from './blocos.js';
 import { daVila, folhagem } from './arvores.js';
+import { fincaArvore } from './mata.js';
+import { TUFOS } from './copas.js';
 import { CAMADA } from '../efeitos.js';
 import { malha, pano, ripa, galho, espiral } from './formas.js';
 import { criaEspuma, criaCorrente } from './cascata.js';
@@ -57,7 +59,7 @@ export function criaVilarejo(X) {
   const tArv = texArvore(), O = new T.Object3D(), planta = (geo, mat, l, sombra, alcance, nome) => { if (!l.length) return; const k = new T.InstancedMesh(geo, mat, l.length); l.forEach((a, i) => { O.position.set(a.x, a.y, a.z); O.rotation.set(a.inc || 0, a.g || 0, 0, 'YXZ'); O.scale.setScalar(a.e || 1); O.updateMatrix(); k.setMatrixAt(i, O.matrix); if (a.cor) k.setColorAt(i, C.set(a.cor)); }); k.name = nome; if (nome === 'flores' || nome === 'cachos' || nome === 'hera') k.layers.set(CAMADA.miudos); k.computeBoundingSphere(); k.castShadow = sombra; if (sombra && mat.userData.arv) k.customDepthMaterial = sombraArvore(); k.receiveShadow = true; cena.add(k); X.longe(k, alcance); return k; };
   const semeia = (qual, l, nome, op, extra = [], corte = 13) => { if (l.length) canteiro(cena, l, [[flor(qual, 0, ...extra), matFlor({ ...op, lod: [0, corte] }), 0, corte + 4.2], [flor(qual, 1, ...extra), matFlor({ ...op, lod: [corte, 54] }, false), corte - 4.2, 58.5]], nome); };
   const grandes = [[-9.4, 31, 1.15], [9.2, 31.5, 1.2], [-23.6, 15.2, .95], [26.5, 14.2, 1], [-26.6, -8.2, 1.05], [27.2, -6.8, 1], [-17.6, -25.6, 1.1], [18.2, -25.4, 1.12], [10.6, 23.4, .82], [-6.9, 25.2, .8]].filter(([x, z]) => !emCasa(x, z, 3.6)).map(([x, z, e]) => { solido(x, z, .62 * e, 99); return { x, y: altura(x, z) - .22, z, e, g: r() * TAU, cor: C.setHSL(.30 + r() * .13, .34, .78 + r() * .12).getStyle() }; });
-  planta(daVila(), matArvore(), grandes, true, 190, 'grandes');
+  { const l = daVila(); TUFOS.vila = l.tufos; for (const a of grandes) fincaArvore({ ...a, gi: a.g, vila: 1 }); planta(l[0], matArvore({ abre: 1 }), grandes, true, 190, 'grandes'); }
   const bolas = [[0, .55, 0, .72], [.6, .42, .2, .5], [-.55, .45, -.1, .52]], moita = folhagem(bolas, 17, .54, 31)[0];
   const moitas = [], canteiros = [[], [], [], []], podeFlor = (x, z) => noCaminho(x, z) > .95 && Math.hypot(x + 9.2, z + 2.9) > 2.1 && !naEscada(x, z, 1.75) && noRiacho(x, z) > .35 && LOJAS.concat(CASINHAS).every(b => Math.hypot(x - b[0], z - b[1]) > b[3] + .3) && CASAS.every(c => Math.hypot(x - c.x, z - c.z) > 3.5 * c.e) && Math.hypot(x, z) < 38, poeMoita = (x, z, e = 1) => { if (podeFlor(x, z)) moitas.push({ x, y: altura(x, z) - .05, z, e: e * entre(.75, 1.2), g: r() * TAU, cor: ['#dba0b4', '#b7a2cc', '#f1e8e2', '#c9728a'][(ruido(x * .16, z * .16 + 5) * 7.9 | 0) % 4] }); };
   const poeFlor = (t, x, z, e = 1) => { if (podeFlor(x, z)) canteiros[t].push({ x, y: altura(x, z) - .03, z, e: e * entre(.75, 1.2), g: r() * TAU, cor: C.setHSL(0, 0, entre(.85, 1)).getStyle() }); };
@@ -65,7 +67,7 @@ export function criaVilarejo(X) {
   for (const c of CASAS) { const gi = Math.atan2(-c.x, -c.z), P = (x, z) => [c.x + (Math.cos(gi) * x + Math.sin(gi) * z) * c.e, c.z + (-Math.sin(gi) * x + Math.cos(gi) * z) * c.e]; for (const s of [-1, 1]) { poeMoita(...P(s * (c.forma === 'longa' ? 4.3 : 3), 3), 1.05); for (let i = 0; i < 5; i++) poeFlor(r() * 4 | 0, ...P(s * (entre(2.5, 3.5) + (c.forma === 'longa' ? .9 : 0)), entre(3.3, 5))); } }
   for (const [x, z] of LOJAS.concat(CASINHAS)) { const gi = Math.atan2(-x, -z), P = (a, b) => [x + Math.cos(gi) * a + Math.sin(gi) * b, z - Math.sin(gi) * a + Math.cos(gi) * b]; for (const s of [-1, 1]) for (let i = 0; i < 4; i++) poeFlor(r() * 4 | 0, ...P(s * entre(2.8, 3.6), entre(1, 2.6))); }
   X.depois.push(() => { for (const a of moitas) solido(a.x, a.z, .46 * a.e, a.y + .85 * a.e); });
-  planta(moita, matArvore({ lod: [0, 80] }, false), moitas.map(a => ({ ...a, cor: '#c3e6bd' })), true, 88, 'moitas'); semeia('ramo', moitas, 'cachos', { vento: .05, topo: 1.01 }, [bolas], 11);
+  planta(moita, matArvore({ lod: [0, 80], abre: 1 }, false), moitas.map(a => ({ ...a, cor: '#c3e6bd' })), true, 88, 'moitas'); semeia('ramo', moitas, 'cachos', { vento: .05, topo: 1.01 }, [bolas], 11);
   { // hera pendurada nas rochas
     for (let i = 0; i < 20; i++) for (let k = 0; k < 5; k++) r(); // mantém o sorteio do resto do vilarejo
     semeia('hera', hera.map(a => ({ x: a.x + a.mx * .56, y: a.topo + .02, z: a.z + a.mz * .56, g: Math.atan2(a.mx, a.mz), e: entre(.8, 1.25), cor: r() && '#ffffff' })), 'hera', { vento: .02, pe: -2 }, [], 12);

@@ -7,11 +7,12 @@ import { beira, noRiacho, RIACHO, LAGUINHO } from './morro.js';
 import { CAMADA, sssFolha } from '../efeitos.js';
 import { texChao, pinta, amassa } from './pintura.js';
 import { samambaia, margaridas } from './plantas.js';
-import { atlas, daMata, folhagem, VENTO, DETALHE } from './arvores.js';
+import { atlas, daMata, folhagem, VENTO, DETALHE, ABRE } from './arvores.js';
 import { texTronco } from '../abertura/bosque.js';
 import { texRelva } from './grama.js';
 import { flor, matFlor } from './flores.js';
 import { texRocha, GLSL_ROCHA } from './pedras.js';
+import { TUFOS } from './copas.js';
 import { planta, mataEm as mt, pisoEm, texPiso, GLSL_PISO, raizesDe, matRaiz, pisaRaiz } from './mata.js';
 export const BLOCO = 32, LOD = [24, 62, 150], ALCANCE = 150, FIM = 140; // antes do último bloco, chão e árvores se desfazem na névoa
 export const U = { uT: { value: 0 }, uJog: { value: new T.Vector3() }, uAlt: { value: null }, uOlho: { value: new T.Vector3() } };
@@ -22,16 +23,17 @@ export function vida(mat, op = {}) {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, U); const [a, b] = op.lod || [0, 0];
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      uniform float uT; uniform vec3 uJog,uOlho; uniform sampler2D uAlt; varying float vLonge; ${op.solta ? 'attribute vec4 aG;' : ''}${op.solta ? 'attribute vec3 aC;' : ''} ${op.arv ? 'attribute vec4 aV;' : ''}`)
+      uniform float uT; uniform vec3 uJog,uOlho; uniform sampler2D uAlt; varying float vLonge; ${op.abre ? "varying float vSome;" : ""} ${op.solta ? 'attribute vec4 aG;' : ''}${op.solta ? 'attribute vec3 aC;' : ''} ${op.arv ? 'attribute vec4 aV;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 raizI=vec3(0.);
       #ifdef USE_INSTANCING
         raizI=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz;
       #endif
       vLonge=distance(raizI.xz,uOlho.xz);
-      ${op.arv ? VENTO : ''}
+      ${op.arv ? VENTO : ''} ${op.abre ? ABRE : ''}
       ${op.vento ? `{ float f=uT*1.5+raizI.x*.35+raizI.z*.27; float q=${op.vento.toFixed(3)}*smoothstep(${(op.pe || 0).toFixed(2)},${((op.pe || 0) + (op.topo || 5)).toFixed(2)},position.y); transformed.x+=sin(f+position.y*.5)*q; transformed.z+=cos(f*.8+position.x)*q*.7; }` : ''}
       ${op.solta ? `{ const float L=46.; vec2 rel=mod(aG.xy-uJog.xz+L*.5,L)-L*.5,w=uJog.xz+rel; vec4 t=texture2D(uAlt,w/${LADO.toFixed(1)}+.5); float q=fract(aG.w*17.3),e=aG.z*step(q,t.b)*(1.-smoothstep(L*.34,L*.5,length(rel))); float a=aG.w; vec3 p=position*e; ${op.solta === 'cai' ? 'float k=fract(q*9.7+uT*(.05+.03*q)); a+=uT*(.7+q); float b=uT*(1.5+q)+q*40.; p.yz=mat2(cos(b),sin(b),-sin(b),cos(b))*p.yz; p.y+=6.5*(1.-k); p.xz+=vec2(sin(uT*.8+q*30.),cos(uT*.6+q*50.))*.5*(1.-k); { float pt=smoothstep(.7,2.,distance(vec3(w.x,t.r+6.5*(1.-k),w.y),uOlho)); p=mix(vec3(0.,-9.,0.),p,step(.35,pt)); }' : 'float b=(q-.5)*.5; p.yz=mat2(cos(b),sin(b),-sin(b),cos(b))*p.yz; p.y=max(p.y,0.)+.015;'} float c=cos(a),n=sin(a); p.xz=mat2(c,n,-n,c)*p.xz; transformed=vec3(w.x,t.r,w.y)+p; vColor*=aC; ${op.quatro ? 'vMapUv=(vMapUv+vec2(step(.5,fract(q*5.3)),step(.5,fract(q*11.7))))*.5;' : ''} }` : ''}`);
+    if (op.abre) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSome;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ if(vSome>.01&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<vSome) discard; }');
     if (op.lod) s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLonge;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       { float r=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); ${b ? `if(r<smoothstep(${(b - 4).toFixed(1)},${(b + 4).toFixed(1)},vLonge)) discard;` : ''} ${a ? `if(r>=smoothstep(${(a - 4).toFixed(1)},${(a + 4).toFixed(1)},vLonge)) discard;` : ''} }`);
     if (op.arv) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
@@ -75,7 +77,7 @@ export class Oclusao {
 
 export function criaBlocos(cena, oclusao, mPedra) {
   const blocos = new Map(), o = new T.Object3D(), cor = new T.Color(), chao = texChao(); chao.repeat.set(12, 12);
-  const mArv = [[0, LOD[0]], [LOD[0], LOD[1]], [LOD[1], FIM]].map((lod, i) => matArvore({ lod }, !i));
+  const mArv = [[0, LOD[0]], [LOD[0], LOD[1]], [LOD[1], FIM]].map((lod, i) => matArvore({ lod, ...(!i && { abre: 1 }) }, !i));
   const mTerra = new T.MeshStandardMaterial({ vertexColors: true, map: chao, roughness: 1 }), mFlor = vida(new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .7 }), { vento: .05, topo: .5, folha: 1, lod: [0, 48] });
   const relva = texRelva(); mTerra.customProgramCacheKey = () => 'terra'; mTerra.onBeforeCompile = s => { s.uniforms.uRelva = { value: relva }; s.uniforms.uRocha = { value: texRocha() }; { const q = texPiso(); s.uniforms.uFolhico = { value: q.cor }; s.uniforms.uPiso = { value: q.rel }; } s.uniforms.uT = U.uT; s.uniforms.uOlho = U.uOlho; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aM; varying vec3 vM; varying vec2 vW; varying vec3 vP3,vN3;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xz; vP3=position; vN3=normal; vM=aM;'); // ruído procedural: manchas, terra remexida e sombra de nuvem passando
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP3,vN3,vM; uniform sampler2D uFolhico,uPiso; vec3 inclina; float ing;${GLSL_ROCHA}\nvarying vec2 vW; uniform float uT; uniform sampler2D uRelva; uniform vec3 uOlho; float hh(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); } float ate(vec2 p,vec2 a,vec2 b){ vec2 k=p-a,q=b-a; return length(k-q*clamp(dot(k,q)/dot(q,q),0.,1.)); }
@@ -86,8 +88,8 @@ export function criaBlocos(cena, oclusao, mPedra) {
         diffuseColor.rgb=mix(diffuseColor.rgb,cm*(.55+.55*m.y),pm); diffuseColor.rgb=mix(diffuseColor.rgb,ck*(.55+.55*k.y),pk);
         if(ing<=0.||beira>.5&&pisoK>0.){ float hh2=max(pk*k.y*.016,pm*m.y*.007)+rr(vW*46.)*.0022*beira; vec3 N=normalize(vN3),sx=dFdx(vP3),sy=dFdy(vP3),r1=cross(sy,N),r2=cross(N,sx); float dt=dot(sx,r1); vec3 gr=sign(dt)*(dFdx(hh2)*r1+dFdy(hh2)*r2); inclina=(normalize(abs(dt)*N-gr+N*1e-7)-N)/1.2; ing=smoothstep(16.,6.,distance(vP3,uOlho))*.9+.001; }
         float um=smoothstep(.17,.02,hb); diffuseColor.rgb*=mix(vec3(1.),vec3(.52,.50,.46),um); } }`).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif(ing>0.) normal=normalize(mix(normal,normalize(vNormal)+(viewMatrix*vec4(inclina*1.2,0.)).xyz,ing));'); };
-  const arv = daMata();
-  const arb = folhagem([[0, .42, 0, .56], [.48, .32, .2, .42], [-.42, .33, -.1, .44], [.05, .3, -.42, .4]], 15, .56, 77, [[1, 1], [3, 1.6]]), mArb = [[0, LOD[0]], [LOD[0], LOD[1]]].map((lod, i) => matArvore({ lod }, !i));
+  const arv = daMata(); TUFOS.mata = arv.map(l => l.tufos);
+  const arb = folhagem([[0, .42, 0, .56], [.48, .32, .2, .42], [-.42, .33, -.1, .44], [.05, .3, -.42, .4]], 15, .56, 77, [[1, 1], [3, 1.6]]), mArb = [[0, LOD[0]], [LOD[0], LOD[1]]].map((lod, i) => matArvore({ lod, ...(!i && { abre: 1 }) }, !i));
   const pedra = [2, 0].map(d => amassa(new T.IcosahedronGeometry(.6, d), .7));
 
   // chão da mata: samambaias e troncos caídos

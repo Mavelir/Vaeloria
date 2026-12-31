@@ -18,11 +18,14 @@ export function planta(i, j) {
 let gavetas; const NG = Math.ceil(LADO / 8) + 2, gav = v => Math.floor(v / 8) + (NG >> 1);
 const abre = () => { gavetas = Array.from({ length: NG * NG }, () => []); const n = Math.ceil(240 / LB); for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) for (const t of planta(i, j).troncos) gavetas[gav(t.z) * NG + gav(t.x)]?.push(t); };
 
+// árvores num raio de uns 12 m; as do vilarejo entram por fora (fincaArvore)
+export const fincaArvore = t => { if (!gavetas) abre(); gavetas[gav(t.z) * NG + gav(t.x)].push(t); };
+export function troncosPerto(x, z, sai = []) { if (!gavetas) abre(); sai.length = 0; for (let j = -2; j < 3; j++) for (let i = -2; i < 3; i++) { const l = gavetas[(gav(z) + j) * NG + gav(x) + i]; if (l) for (const t of l) if (Math.hypot(t.x - x, t.z - z) < 12.5) sai.push(t); } return sai; }
 // folha seca (0 a 1), trilha de terra, musgo
 export function pisoEm(x, z, sai = [0, 0, 0]) {
   if (!gavetas) abre(); const h = altura(x, z), d = Math.hypot(x, z), cam = noCaminho(x, z), tr = S(1.9, .7, cam), mt = mataEm(x, z); const tor = (ruido(x * .55 + 9, z * .55) - .5) * 2.4 + (ruido(x * 1.7, z * 1.7 + 5) - .5) * .9; let pe = 0, mu = 0, casa = S(30, 39, d) * S(.12, .6, h) * S(23, 31, Math.hypot(x - LAGO.x, z - LAGO.z)) * (1 - .75 * S(26, 12, Math.hypot(x - VALE.x, z - VALE.z)));
   for (let k = 1; k < LUGARES.length; k++) { const l = LUGARES[k]; casa *= .25 + .75 * S(l.limpo - 4, l.limpo + 3, Math.hypot(x - l.x, z - l.z)); }
-  if (casa > 0) { const gx = gav(x), gz = gav(z), a = x / 8 - Math.floor(x / 8) < .5 ? -1 : 0, b = z / 8 - Math.floor(z / 8) < .5 ? -1 : 0; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) for (const t of gavetas[(gz + b + j) * NG + gx + a + i] || []) { const X = x - t.x, Z = z - t.z, q = Math.hypot(X, Z) / t.e; if (q > 4.4) continue; pe = Math.max(pe, S(3.7, .8, q + tor) * (.70 + .30 * mt)); mu = Math.max(mu, S(2.3, .9, q) * (.45 + .55 * S(-.6, .8, (-X * .5 - Z * .86) / (q * t.e + .01)))); } } // do lado da sombra o musgo sobe mais
+  if (casa > 0) { const gx = gav(x), gz = gav(z), a = x / 8 - Math.floor(x / 8) < .5 ? -1 : 0, b = z / 8 - Math.floor(z / 8) < .5 ? -1 : 0; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) for (const t of gavetas[(gz + b + j) * NG + gx + a + i] || []) { if (t.vila) continue; const X = x - t.x, Z = z - t.z, q = Math.hypot(X, Z) / t.e; if (q > 4.4) continue; pe = Math.max(pe, S(3.7, .8, q + tor) * (.70 + .30 * mt)); mu = Math.max(mu, S(2.3, .9, q) * (.45 + .55 * S(-.6, .8, (-X * .5 - Z * .86) / (q * t.e + .01)))); } } // do lado da sombra o musgo sobe mais
   sai[0] = casa * Math.max(pe * .95, S(.30, .70, mt * .80 + (ruido(x * .13 + 60, z * .13) - .5) * .7)) * (1 - tr * .80); sai[1] = tr; sai[2] = casa * Math.max(mu * .8, S(.52, .74, ruido(x * .23 + 17, z * .23 + 31)) * (.25 + .75 * mt)) * (1 - tr); return sai;
 }
 

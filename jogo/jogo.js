@@ -8,6 +8,7 @@ import { criaCasa } from './casa.js';
 import { criaLiven } from './liven.js';
 import { brilhoT } from './ferramentas.js';
 import { criaMundo } from './mundo/mundo.js';
+import { Desvio } from './mundo/copas.js';
 import { LUGARES, AGUA, VALE } from './mundo/terreno.js';
 import { historia, objetos } from './historia.js';
 import { criaBolsa, recado } from './bolsa.js';
@@ -151,7 +152,7 @@ addEventListener('keydown', e => { if (e.code === 'KeyT' && !e.repeat && !e.ctrl
 // --- um passo do jogo ---
 elfa.passo = () => som('passo', lugar === mundo ? piso(mundo, jog.p) : 'madeira'); const F = new T.Vector3(), Q = new T.Vector3(), L = new T.Vector3();
 // de onde a câmera do jogo olha para ela
-function terceira(Q, L) { const c = Math.cos(olho.pit), ombro = (lugar === quarto ? 1.42 : 1.5) - elfa.sento * (elfa.assento > .2 ? .35 : .72); L.set(jog.p.x, jog.p.y + ombro, jog.p.z); F.set(Math.sin(olho.yaw) * c, Math.sin(olho.pit), Math.cos(olho.yaw) * c); let d = .35; for (; d < olho.dist; d += .15) if (lugar.tapa(L.x + F.x * d, L.y + F.y * d, L.z + F.z * d)) break; Q.copy(L).addScaledVector(F, Math.max(.35, Math.min(olho.dist, d) - .15)); L.y -= .1; if (lugar === quarto) L.y -= .12; }
+const desvio = new Desvio(); function terceira(Q, L, dt = .016) { const ombro = (lugar === quarto ? 1.42 : 1.5) - elfa.sento * (elfa.assento > .2 ? .35 : .72); L.set(jog.p.x, jog.p.y + ombro, jog.p.z); const [pit, dist] = lugar === mundo ? desvio.anima(dt, L, olho.yaw, olho.pit, olho.dist, corta) : [olho.pit, olho.dist], c = Math.cos(pit); F.set(Math.sin(olho.yaw) * c, Math.sin(pit), Math.cos(olho.yaw) * c); let d = .35; for (; d < dist; d += .15) if (lugar.tapa(L.x + F.x * d, L.y + F.y * d, L.z + F.z * d)) break; Q.copy(L).addScaledVector(F, Math.max(.35, Math.min(dist, d) - .15)); L.y -= .1; if (lugar === quarto) L.y -= .12; }
 function passo(dt) {
   if (lugar !== mundo || inicio?.ativo) calaSons();
   if (inicio?.ativo) return inicio.passo(dt); // a tela inicial tem a própria cena
@@ -191,7 +192,7 @@ function passo(dt) {
   if (modo === 'titulo' || modo === 'dorme' || modo === 'entrando') { Q.set(2.75 + Math.sin(t * .15) * .3, 2.15, 2.2 - (modo === 'dorme' ? Math.min(1.4, t * .1) : 0)); L.set(-1.9, .75, -1.5); k = 1 - Math.exp(-dt * 1.4); }
   else if (modo === 'desperta') { Q.copy(filme.D.cam.p); L.copy(filme.D.cam.l); k = 1; }
   else if (modo === 'cine' || modo === 'cama') { Q.copy(cine.p); L.copy(cine.l); if (modo === 'cama') Q.y += Math.sin(t * 4.2) * .012; k = 1 - Math.exp(-dt * cine.k); }
-  else terceira(Q, L);
+  else terceira(Q, L, dt);
   if (corta) { k = 1; corta = false; efeitos.corta(); } vista.p.lerp(Q, k); vista.l.lerp(L, modo === 'livre' ? Math.min(1, k * 1.4) : k); cam.position.copy(vista.p); cam.lookAt(vista.l); elfa.malha.visible = modo !== 'livre' || cam.position.distanceTo(L) > .75;
   lugar.anima(dt, t, jog.p, cam.position); if (lugar === mundo) sons(dt, jog.p, cam, mundo.vivos.aves.eventos, mundo.vivos.acordou); if (modo !== 'desperta' || filme.D.t > 24) { brisa(1); musica(); } if (!hud.aberto) { const S = render.shadowMap; S.autoUpdate = lugar !== mundo; /* no mundo, a sombra se refaz a cada dois quadros */ if (lugar === mundo && (vezS ^= 1)) S.needsUpdate = true; mostra(dt); } if (modo === 'desperta' && filme.D.fim && !filme.saindo) filme.fim();
 }

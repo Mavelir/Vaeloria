@@ -72,7 +72,7 @@ export function arvore(op) {
     for (let j = 0; j < op.filhos; j++) { const s = .42 + j / op.filhos * .42, b = cur.getPointAt(s), lado = j % 2 ? 1 : -1, g = an + lado * (.65 + R() * .45), m = l * (.52 - j * .05) * (.85 + R() * .3), e = V(b.x + Math.cos(g) * m, b.y + so * .30 + m * .22, b.z + Math.sin(g) * m), rf = r * (.62 - s * .32), w0 = peso * s ** 1.5; gal.push({ cur: new T.CatmullRomCurve3([b, V(mix(b.x, e.x, .5), mix(b.y, e.y, .36), mix(b.z, e.z, .5)), e]), raio: q => rf * (1 - q * .72) * (1 + .5 * Math.max(0, 1 - q / .2) ** 2), vento: q => [mix(w0, peso * 1.05, q), f], filho: 1 }); tuf.push([e.x, e.y + op.tufo * .12, e.z, op.tufo * (.72 + R() * .25), peso * 1.05, f]); } }
   const C = tronco.getPointAt(1); for (const [x, y, z, e] of op.topo) tuf.push([C.x + x, C.y + y, C.z + z, e, .35, .5]);
   const pe = Math.min(...tuf.map(t => t[1] - t[3])), luz = y => mix(1, .52, S(pe - .6, pe + 1.6, y)) * mix(.62, 1, S(-.1, .7, y)), lista = raminhos(tuf, op.folhas, op.tam, R);
-  return op.niveis.map(n => mergeGeometries([madeira(tronco, rT, n.seg, n.lados, () => [0, 0], { tronco: op.sem + 1, voltas: n.lados % 4 || op.r < .5 ? 1 : 2, luz }), ...gal.filter(g => g.filho ? n.filhos : n.ramos).map((g, i) => madeira(g.cur, g.raio, g.filho ? n.filhos[0] : n.ramos[0], g.filho ? n.filhos[1] : n.ramos[1], g.vento, { luz, v0: i * .37 % 1 })), folhas(lista, n.passo, n.esc)]));
+  const feitas = op.niveis.map(n => mergeGeometries([madeira(tronco, rT, n.seg, n.lados, () => [0, 0], { tronco: op.sem + 1, voltas: n.lados % 4 || op.r < .5 ? 1 : 2, luz }), ...gal.filter(g => g.filho ? n.filhos : n.ramos).map((g, i) => madeira(g.cur, g.raio, g.filho ? n.filhos[0] : n.ramos[0], g.filho ? n.filhos[1] : n.ramos[1], g.vento, { luz, v0: i * .37 % 1 })), folhas(lista, n.passo, n.esc)])); feitas.tufos = tuf.map(t => [t[0], t[1] - .05, t[2], t[3] * .55 + op.tam * .82]); /* até onde as folhas chegam */ return feitas;
 }
 const PERTO = { seg: 14, lados: 16, ramos: [6, 6], filhos: [3, 4], passo: 1, esc: 1 }, MEIO = { seg: 5, lados: 8, ramos: [3, 4], filhos: null, passo: 3, esc: 1.6 }, LONGE = { seg: 2, lados: 4, ramos: null, filhos: null, passo: 8, esc: 2.35 };
 // a mata: larga, alta e baixa
@@ -82,7 +82,7 @@ export const daMata = () => [
   { sem: 14, alt: 4.5, r: .36, ponta: .13, torto: .30, ramos: 7, de: .58, ate: .97, longo: k => 2.7 - k * .9, sobe: k => .55 + k * .75, filhos: 2, tufo: .88, folhas: 13, tam: 1.12, topo: [[0, .7, 0, .95], [.8, .4, -.4, .7], [-.7, .4, .5, .75]] }
 ].map(o => arvore({ ...o, niveis: [PERTO, MEIO, LONGE] }));
 // a árvore grande do vilarejo
-export const daVila = () => arvore({ sem: 21, alt: 8.4, r: .60, ponta: .20, torto: .38, ramos: 9, de: .43, ate: .97, longo: k => 3.7 - k * 1.3, sobe: k => 1.9 + k * .7, filhos: 3, tufo: 1.18, folhas: 12, tam: 1.5, topo: [[0, 1, 0, 1.4], [1, .5, .7, 1.1], [-1, .5, -.6, 1.1], [.3, .4, -1.1, 1]], niveis: [{ seg: 18, lados: 20, ramos: [8, 8], filhos: [4, 5], passo: 1, esc: 1 }] })[0];
+export const daVila = () => arvore({ sem: 21, alt: 8.4, r: .60, ponta: .20, torto: .38, ramos: 9, de: .43, ate: .97, longo: k => 3.7 - k * 1.3, sobe: k => 1.9 + k * .7, filhos: 3, tufo: 1.18, folhas: 12, tam: 1.5, topo: [[0, 1, 0, 1.4], [1, .5, .7, 1.1], [-1, .5, -.6, 1.1], [.3, .4, -1.1, 1]], niveis: [{ seg: 18, lados: 20, ramos: [8, 8], filhos: [4, 5], passo: 1, esc: 1 }] });
 
 // ---------- vento ----------
 // a rajada é uma onda que atravessa a mata: tronco devagar, galhos um pouco mais, folhas tremendo soltas
@@ -94,6 +94,13 @@ export const VENTO = `{ vec2 D=vec2(.83,.558),L=D;
   float h=max(position.y,0.)/9.,b=h*h; transformed.xz+=L*b*(.16*ra+.045*sin(uT*.7+fs))+vec2(-L.y,L.x)*b*.035*sin(uT*.52+fs*2.);
   float g=aV.y*6.283+fs; transformed.y+=aV.x*(.035+.12*ra)*sin(uT*1.3+g); transformed.xz+=L*aV.x*((.03+.09*ra)*sin(uT*1.05+g*1.7)+.07*ra);
   float q=aV.w*6.283+fs; transformed+=vec3(sin(uT*(3.6+aV.w*2.)+q),sin(uT*(4.6+aV.w*2.2)+q*1.7),cos(uT*(4.1-aV.w)+q))*aV.z*(.014+.055*ra); }`;
+
+// folhas e galhos finos entre a câmera e a Mavelir (ou colados na câmera) se desfazem; o tronco fica
+export const ABRE = `{ vec4 pw=vec4(transformed,1.);
+  #ifdef USE_INSTANCING
+    pw=instanceMatrix*pw;
+  #endif
+  vec3 P=(modelMatrix*pw).xyz-uOlho,B=uJog+vec3(0.,1.05,0.)-uOlho; float l=length(B),t=clamp(dot(P,B)/(l*l+.01),0.,.9); vSome=l>9.?0.:step(.015,aV.x+aV.z)*max(1.-smoothstep(.75,1.35,distance(P,B*t)),1.-smoothstep(1.,1.7,length(P))); }`;
 
 // de perto, a casca ganha uma segunda camada mais fina: fibras, lascas e grão. Some em poucos metros.
 export const DETALHE = `if(vMapUv.x>.5){ pertoC=smoothstep(11.,3.,vViewPosition.z>0.?vViewPosition.z:9e3); if(pertoC>0.){ const vec2 E=vec2(${(BX / LA).toFixed(6)},0.),M=vec2(${(BW / LA).toFixed(6)},1.); vec2 b=(vMapUv-E)/M,k=vec2(3.,2.),gx=dFdx(vMapUv)*k,gy=dFdy(vMapUv)*k,q=b*k+vec2(.37,.19); detUv=fract(q)*M+E;
