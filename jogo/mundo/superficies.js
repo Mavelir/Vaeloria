@@ -2,6 +2,7 @@
 // Cada uma nasce de um campo de alturas, de onde saem a cor, o relevo e a aspereza (guardada no canal alfa da cor).
 import * as T from 'three';
 import { dado, S } from './terreno.js';
+import { coberturas } from './coberturas.js';
 const mix = (a, b, k) => a + (b - a) * k, trava = v => v < 0 ? 0 : v > 1 ? 1 : v, N = 512, M = N - 1;
 
 // ---------- ruído que emenda nas bordas ----------
@@ -89,6 +90,7 @@ const RECEITAS = {
     return superficie(N, N, (x, y, i) => a(i) * .56 + (V[i] - .5) * .34 + (F[i] - .5) * .16 + G[i] * .16, (k, x, y, i, h) => { const s = .20 + h * .62, m = S(.54, .68, A[i]) * .55; k[0] = mix(s * 1.02, .30 + h * .12, m); k[1] = mix(s * .82, .33 + h * .14, m); k[2] = mix(s * .64, .16 + h * .06, m); k[3] = .98; }, 6, { modo: 'mantem', vezes: [2.6, 1.6] });
   },
 };
+Object.assign(RECEITAS, coberturas({ N, superficie, em, veio, manchas, grao, largas, banco, nuvem, mix }));
 const prontas = {}; export const sup = n => prontas[n] ||= Object.assign(RECEITAS[n](), { nome: n });
 
 // Um material de casa. Ao juntar as peças, `funde` refaz o encaixe da textura em metros reais e reaproveita um material por superfície.
@@ -105,6 +107,7 @@ export const daCasa = m => { const s = m.userData.sup, k = s.nome + m.side; if (
 const _a = new T.Vector3(), _b = new T.Vector3(), _c = new T.Vector3();
 // encaixa a textura na peça, em metros. g: geometria sem índice, ainda no lugar de origem; f: escala da peça; r: sorteio
 export function veste(g, o, s, f, r) {
+  if (o.geometry.userData.uvPronto) return; // peça curva que já traz o desenho encaixado
   if (s.modo === 'mantem') { if (s.vezes) { const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * s.vezes[0], u.getY(i) * s.vezes[1]); } return; }
   const p = g.attributes.position, tipo = o.geometry.type, fibra = s.modo === 'fibra', [px, py] = fibra ? s.passo : [s.passo, s.passo], ou = r(), ov = r(); if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(p.count * 2), 2)); const u = g.attributes.uv; g.computeBoundingBox(); const t = g.boundingBox.getSize(_a).clone().multiply(f), redondo = tipo === 'LatheGeometry' || tipo === 'CylinderGeometry' && !(fibra && t.y < t.x * .6);
   if (tipo === 'TorusGeometry') { const q = o.geometry.parameters, R = q.radius * f.x; for (let i = 0; i < u.count; i++) { const a = u.getX(i), b = u.getY(i); u.setXY(i, b * Math.max(.3, q.tube * f.x * 6.28 / px) + ou, a * R * q.arc / py + ov); } return; }
