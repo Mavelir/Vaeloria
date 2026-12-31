@@ -73,7 +73,7 @@ export function criaVilarejo(X) {
   semeia('beirada', franja, 'beirada', { vento: .012, topo: .3 }, [], 11);
   { const g = [4, 1].map(d => { const g = rocha(52, { det: d, cortes: 12, musgo: 0, tons: ['#77705f', '#ab9f87'] }); g.deleteAttribute('uv'); return g; }); canteiro(cena, soltas, [[g[0], mSeixo, 0, 9], [g[1], mSeixo, 9, 40]], 'soltas'); }
   ['lavanda', 'girassol', 'papoula', 'malva'].forEach((q, i) => semeia(q, canteiros[i], 'flores', { vento: .06, topo: 1 }));
-  parte('cogumelinhos', 60, k => { for (const [x, z, R, h, cor] of [[4.7, 6.9, .52, .95, '#e58aa6'], [5.5, 7.5, .4, .7, '#d9718f'], [5.2, 6.1, .28, .45, '#e58aa6'], [-.9, 7.6, .44, .62, '#e0862f'], [-1.6, 7.2, .3, .42, '#e0862f'], [3.4, 15.4, .45, .8, '#e58aa6'], [4.1, 15.1, .3, .5, '#d9718f'], [-10.8, 14.6, .42, .7, '#e0862f'], [8.6, -9.9, .4, .66, '#e0862f'], [-9.3, -10.6, .46, .8, '#e58aa6']]) if (!naEscada(x, z, 1.5)) cogumelo(k, x, z, R, altura(x, z) + h, cor); });
+  parte('cogumelinhos', 60, k => { for (const [x, z, R, h, cor] of [[4.7, 6.9, .52, .95, '#d6aaa4'], [5.5, 7.5, .4, .7, '#c08a80'], [5.2, 6.1, .28, .45, '#d6aaa4'], [-.9, 7.6, .44, .62, '#c48f58'], [-1.6, 7.2, .3, .42, '#c48f58'], [3.4, 15.4, .45, .8, '#d6aaa4'], [4.1, 15.1, .3, .5, '#c08a80'], [-10.8, 14.6, .42, .7, '#c48f58'], [8.6, -9.9, .4, .66, '#c48f58'], [-9.3, -10.6, .46, .8, '#d6aaa4']]) if (!naEscada(x, z, 1.5)) cogumelo(k, x, z, R, altura(x, z) + h, cor); });
 
   // ---------- riacho, quedas e laguinho ----------
   parte('riacho', 90, k => {

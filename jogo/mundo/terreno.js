@@ -24,10 +24,14 @@ export const TRILHAS = [[0, 0, 26, 17], [26, 17, 62, 38], [62, 38, 97, 74], [0, 
 const TR = Float64Array.from(TRILHAS.flatMap(([a, b, c, e]) => [a, b, c - a, e - b, (c - a) ** 2 + (e - b) ** 2]));
 export const noCaminho = (x, z) => { let m = 1e9; for (let i = 0; i < TR.length; i += 5) { const p = x - TR[i], q = z - TR[i + 1], u = TR[i + 2], v = TR[i + 3]; let t = (p * u + q * v) / TR[i + 4]; t = t < 0 ? 0 : t > 1 ? 1 : t; const g = p - u * t, h = q - v * t, k = g * g + h * h; if (k < m) m = k; } return Math.max(0, Math.min(Math.sqrt(x * x + z * z) - 6, Math.sqrt((x - 53.5) ** 2 + (z + 35.5) ** 2) - 5.8, Math.sqrt(m))) + (ruido(x * .5, z * .5) - .5) * 1.2; };
 const perto = (l, x, z) => Math.hypot(x - l.x, z - l.z);
+// a margem do lago faz enseadas e pontas; só fica no lugar onde começa a passagem de pedras
+const margem = (x, z, l) => { const c = (x - LAGO.x) / l, n = (z - LAGO.z) / l, g = 1 - S(.86, .985, c * -.840 + n * .542); return g * Math.max(-3.4, Math.min(3, (ruido(c * 1.7 + 31, n * 1.7 + 12) - .5) * 9 + (ruido(c * 5 + 8, n * 5 + 3) - .5) * 2.6)) + (ruido(x * .45, z * .45) - .5) * .9 * S(16, 20, l); };
+// quanto a beira é rasa: perto de .3 é praia, acima de 1 é barranco
+const praia = (x, z, l) => { const c = (x - LAGO.x) / l, n = (z - LAGO.z) / l; return (.30 + .85 * Math.max(S(.36, .60, ruido(c * 2.1 + 57, n * 2.1 + 40)), .55 * S(.93, .99, c * -.840 + n * .542))); };
 export function altura(x, z) {
   const r = Math.hypot(x, z); let h = .3 + ruido(x * .045 + 9, z * .045 + 3) * 2 + ruido(x * .13, z * .13) * .45 + Math.max(0, ruido(x * .016 + 20, z * .016 + 5) - .38) * 17 * S(38, 80, r);
   h += (.7 + ruido(x * .1, z * .1) * .25 - h) * S(42, 27, r); h += (1.6 - h) * S(24, 13, perto(RUINAS, x, z)); h += (1.4 - h) * S(22, 12, perto(COGUMELOS, x, z)); h += (1.15 + ruido(x * .16, z * .16) * .16 - h) * S(26, 14, perto(CLAREIRA, x, z)); h += (2 - h) * S(46, 30, perto(CIRCULO, x, z)); h += 11 * S(34, 7, perto(CIRCULO, x, z)); h += (.1 + ruido(x * .2, z * .2) * .5 - h) * S(34, 14, perto(VALE, x, z));
-  const l = perto(LAGO, x, z); h += (1 - h) * S(RAIO_LAGO + 14, RAIO_LAGO + 3, l); h += (-2.4 - h) * S(RAIO_LAGO + 3, RAIO_LAGO - 5, l); h += (.75 - h) * S(4.6, 2.7, l);
+  const l0 = perto(LAGO, x, z), l = l0 > 11 && l0 < 42 ? l0 - margem(x, z, l0) : l0, lp = l0 > 11 && l0 < 42 ? 21.55 + (l - 21.55) * praia(x, z, l0) : l; h += (1 - h) * S(RAIO_LAGO + 14, RAIO_LAGO + 3, l); h += (-2.4 - h) * S(RAIO_LAGO + 3, RAIO_LAGO - 5, lp); h += (.75 - h) * S(4.6, 2.7, l0);
   h = morro(h, x, z); return h + (r > 190 ? ((r - 190) / 10) ** 2 * 3 : 0);
 }
 export const emCasa = (x, z, folga) => CASAS.some(c => Math.hypot(x - c.x, z - c.z) < folga);
