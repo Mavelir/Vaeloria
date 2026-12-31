@@ -1,6 +1,7 @@
 // A espuma das quedas d'água: borbulhas brancas que fervem no pé da queda e respingos que saltam e caem.
 import * as T from 'three';
 import { dado } from './terreno.js';
+import { LUZ } from './ceu.js';
 import { U } from './blocos.js';
 import { CAMADA } from '../efeitos.js';
 const FIM = '#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
@@ -50,7 +51,7 @@ export function criaCorrente(pontos, pocoY, pocoZ) {
   { const R = dado(4711), quedas = []; for (let i = 0; i < n;) { if (P[i].cai < .1) { i++; continue; } let j = i; while (j < n && P[j].cai >= .1) j++; if (j - i > 6) quedas.push([i, j]); i = j; }
     for (const [i, j] of quedas) for (let c = 0; c < 24; c++) { const b0 = c < 8 ? (c * 5 % 8 + .5) / 8 * 1.6 - .8 + (R() - .5) * .22 : (c - 7.5) / 16 * 1.56 - .78 + (R() - .5) * .16, sem = c < 8 ? R() * .5 : .5 + R() * .5, /* até .5: jorro grosso; depois: fio */ k0 = p.length / 3; for (let k = i; k < j; k++) { const a = P[k], w = a.larg * b0; for (let s = 0; s < 3; s++) ponto(a, a.x + a.tz * w, a.y, a.z - a.tx * w, .5 + .5 * b0 + (s - 1) * (c < 8 ? .055 : .012), [s - 1, 2, sem]); if (k > i) for (let s = 1; s < 3; s++) { const e = k0 + (k - i) * 3 + s, f = e - 3; id.push(f - 1, f, e - 1, f, e, e - 1); } } } }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nn, 3)); g.setAttribute('aD', new T.Float32BufferAttribute(tg, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setAttribute('q', new T.Float32BufferAttribute(q, 3)); g.setAttribute('aZ', new T.Float32BufferAttribute(zz, 3)); g.setAttribute('aP', new T.Float32BufferAttribute(pp, 3)); g.setIndex(id); g.computeBoundingBox(); const c = g.boundingBox.getCenter(new T.Vector3()); g.translate(-c.x, -c.y, -c.z); g.computeBoundingSphere();
-  const cria = u => new T.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false, depthTest: !u, side: T.DoubleSide, defines: u ? { RICA: 1 } : {}, uniforms: { ...(u && { tCor: u.tCor, tProf: u.tProf, px: u.px }), uT: U.uT, uPoco: { value: new T.Vector2(pocoY, pocoZ) } },
+  const cria = u => new T.ShaderMaterial({ transparent: true, premultipliedAlpha: true, depthWrite: false, depthTest: !u, side: T.DoubleSide, defines: u ? { RICA: 1 } : {}, uniforms: { ...(u && { tCor: u.tCor, tProf: u.tProf, px: u.px }), uT: U.uT, uSolD: LUZ.uSolD, uNev: LUZ.uNev, uDen: LUZ.uDen, uPoco: { value: new T.Vector2(pocoY, pocoZ) } },
     vertexShader: `attribute vec3 q,aD,aZ,aP; uniform float uT; varying vec2 u; varying vec3 k,w,nn,dd,z,pd; ${ONDAS} void main(){ u=uv; k=q; dd=aD; z=aZ; pd=aP; vec3 S=normalize(-cross(aD,normal)),p=position,fr=normalize(mix(normal,vec3(aD.x,0.,aD.z)/max(length(aD.xz),.05),smoothstep(.02,.30,q.z)*step(.001,q.x))); /* na queda a grossura é para a frente, não para cima */ float cai=smoothstep(.0,.9,q.x),des=q.z,bl=aZ.y<1.5?aZ.x:uv.x*2.-1.,t=uv.y-relogio()+atraso(bl)*cai,vg=vaga(bl,t,.45)*cai; p+=S*cai*aP.z*.34+fr*cai*aP.x*.13;
       if(aZ.y<1.5){ float b=aZ.x,c=sqrt(max(0.,1.-b*b*b*b)),s=1.-2.*aZ.y,vol=smoothstep(0.,.95,aZ.z); // corpo: grosso, com nós de água que descem
         float corpo=mix(.12,.30,pow(des,.65))*(.68+.74*vg+.12*sin(b*4.+t*2.2))*(aZ.y>.5?.85:1.)*(1.-.45*aP.y);
@@ -58,7 +59,7 @@ export function criaCorrente(pontos, pocoY, pocoZ) {
       else { float e=aZ.z,gr=step(e,.5),f1=fract(e*13.1),r=mix((.007+.017*pow(fract(e*7.3),2.))*mix(1.1,.75,des)*(.85+.3*sin(t*31.+e*40.)),(.045+.055*fract(e*7.3))*mix(.7,1.25,des)*(1.+.22*sin(t*11.+e*40.)+.14*sin(t*23.+e*70.)),gr)*cai; /* fita arredondada, sempre virada para quem olha */ // jorros grossos e fios, cada um com o seu salto
         float salto=f1<.24?-.10-.26*pow(des,.8):.08+(.10+.50*f1)*pow(des,.75); p+=fr*cai*(salto*(.75+.7*vg))+S*cai*(.16*(ru(vec2(t*2.3,e*40.))-.5)*(.25+des)+(fract(e*17.)-.5)*.16*des); vec3 v=normalize(cameraPosition-(modelMatrix*vec4(p,1.)).xyz),l=normalize(cross(aD,v)); p+=l*aZ.x*r*mix(1.,1.3,gr); nn=l*aZ.x+v*(1.05-abs(aZ.x)); }
       w=(modelMatrix*vec4(p,1.)).xyz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
-    fragmentShader: `varying vec2 u; varying vec3 k,w,nn,dd,z,pd; uniform float uT; uniform vec2 uPoco; ${ONDAS}
+    fragmentShader: `varying vec2 u; varying vec3 k,w,nn,dd,z,pd; uniform float uT,uDen; uniform vec3 uSolD,uNev; uniform vec2 uPoco; ${ONDAS}
       #ifdef RICA
         uniform sampler2D tCor,tProf; uniform vec2 px;
       #endif
@@ -70,7 +71,7 @@ export function criaCorrente(pontos, pocoY, pocoZ) {
         tela*=px; if(texture2D(tProf,tela).r<gl_FragCoord.z) discard;
       #endif
         float cai=k.x,des=k.z,x=u.x; bool fita=z.y>1.5; float bl=fita?x*2.-1.:z.x,bo=fita?0.:abs(z.x),grosso=fita?step(z.z,.5):0.,t=u.y-relogio()+atraso(bl)*cai; torce=(n(vec2(x*2.5,t*1.6))-.5)*mix(.16,.30,cai);
-        float a=onda(x,t),ax=onda(x+.012,t),at=onda(x,t+.05),bq=bl+(a-.5)*.22,vg=vaga(bq,t,.82)*cai,vt=vaga(bq,t+.04,.82)*cai; vec3 N=normalize(nn),D=normalize(dd),L=cross(D,N),V=cameraPosition-w,sol=normalize(vec3(.5,.62,-.42)); float dist=length(V); V/=dist; if(dot(N,V)<0.) N=-N;
+        float a=onda(x,t),ax=onda(x+.012,t),at=onda(x,t+.05),bq=bl+(a-.5)*.22,vg=vaga(bq,t,.82)*cai,vt=vaga(bq,t+.04,.82)*cai; vec3 N=normalize(nn),D=normalize(dd),L=cross(D,N),V=cameraPosition-w,sol=uSolD; float dist=length(V); V/=dist; if(dot(N,V)<0.) N=-N;
         float raso=smoothstep(.02,.40,dot(N,V)); vec3 M=normalize(N-(L*(ax-a)*mix(5.,4.6,cai)+D*((at-a)*mix(1.6,2.,cai)+(vt-vg)*2.6))*mix(.25,1.,raso)); float nv=max(dot(M,V),0.),fr=.04+.62*pow(1.-nv,3.2); vec3 R=reflect(-V,M),ceu=mix(vec3(.62,.60,.46),vec3(.42,.58,.70),clamp(R.y*.8+.3,0.,1.));
         float fio=n(vec2((x+torce)*30.,t*3.4))*.55+n(vec2((x-torce)*63.,t*5.6))*.45,esp=fita?.05+.10*grosso:mix(.06,sqrt(max(0.,1.-bo*bo*bo*bo))*mix(.10,.30,des)*(.40+1.5*vg)+a*.05,cai); // esp: quanta água há na frente
         // o branco nasce na crista das ondas, no pé, na beira e onde a água bate na pedra; o resto é vidro
@@ -84,7 +85,7 @@ export function criaCorrente(pontos, pocoY, pocoZ) {
       #ifdef RICA
         vec3 m=(viewMatrix*vec4(M-N,0.)).xyz; vec2 q=clamp(tela+m.xy*mix(.030,.055,cai)*(.5+esp*3.)/(1.+dist*.16),vec2(.002),vec2(.998)); if(texture2D(tProf,q).r<gl_FragCoord.z) q=tela; vec3 f=texture2D(tCor,q).rgb*mix(vec3(.74,.84,.82),vec3(.92,.97,.96)*exp(-esp*vec3(2.9,1.35,1.30)),cai)+mix(vec3(.006,.022,.024),vec3(.040,.085,.090)*(1.-exp(-esp*4.5)),cai); // a pedra atrás, dobrada; quanto mais água, mais verde-azulada
         vec3 rv=(viewMatrix*vec4(R,0.)).xyz; vec2 e=clamp(tela+rv.xy*vec2(.20,.28),vec2(.01),vec2(.99)); ceu=mix(ceu,texture2D(tCor,e).rgb*1.1+.03,.62); /* o que está em volta aparece na água */
-        cor=mix(f,ceu,fr*.85)+vec3(1.,.93,.78)*(brilho+contra); cor=mix(cor,alvo,branco); cor=mix(cor,vec3(.760,.672,.503),1.-exp(-pow(dist*.0062,2.)));
+        cor=mix(f,ceu,fr*.85)+vec3(1.,.93,.78)*(brilho+contra); cor=mix(cor,alvo,branco); cor=mix(cor,uNev,1.-exp(-pow(dist*uDen,2.)));
       #else
         cor=mix(vec3(.10,.22,.22),ceu,.25+fr*.6)+brilho+contra; cor=mix(cor,alvo,branco); al*=mix(mix(.34,.30+esp*.6,cai)+fr*.5,.92,branco);
       #endif

@@ -1,0 +1,29 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Oficina: nuvens</title><body style="margin:0;background:#222">
+<!-- Desenha uma vez só as nuvens do céu, com volume e luz do sol, em volta toda (360°). ?grava salva jogo/arte/ceu-nuvens.webp.
+     Metade de cima: quanto de nuvem há. Metade de baixo: quanto de sol pega em cada pedaço. A cor quem dá é o jogo (jogo/mundo/ceu.js). -->
+<script type="module">
+import { SOL } from '../jogo/mundo/ceu.js';
+const W = 4096, H = 1024, c = document.createElement('canvas'); c.width = W; c.height = H * 2; document.body.append(c); c.style.cssText = 'width:100vw;display:block';
+const gl = c.getContext('webgl2', { preserveDrawingBuffer: true, antialias: false }), sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(o)); return o; }, p = gl.createProgram();
+gl.attachShader(p, sh(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){ vec2 q=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.); gl_Position=vec4(q,0.,1.); }'));
+gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float; precision highp int; out vec4 o; uniform vec3 sol; uniform float parte;
+uint hh(ivec3 p){ uvec3 q=uvec3(p+4096)*uvec3(1597334673u,3812015801u,2798796415u); uint n=(q.x^q.y^q.z)*1597334673u; return n^(n>>15); }
+float h1(ivec3 p){ return float(hh(p)&65535u)/65535.; } vec3 h3(ivec3 p){ uint n=hh(p)*747796405u; return vec3(uvec3(n,n>>10,n>>20)&1023u)/1023.; }
+float vn(vec3 p){ ivec3 i=ivec3(floor(p)); vec3 f=fract(p); f=f*f*f*(f*(f*6.-15.)+10.); return mix(mix(mix(h1(i),h1(i+ivec3(1,0,0)),f.x),mix(h1(i+ivec3(0,1,0)),h1(i+ivec3(1,1,0)),f.x),f.y),mix(mix(h1(i+ivec3(0,0,1)),h1(i+ivec3(1,0,1)),f.x),mix(h1(i+ivec3(0,1,1)),h1(i+ivec3(1,1,1)),f.x),f.y),f.z); }
+float wo(vec3 p){ ivec3 i=ivec3(floor(p)); vec3 f=fract(p); float m=1.; for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)for(int z=-1;z<2;z++){ ivec3 g=ivec3(x,y,z); vec3 d=vec3(g)+h3(i+g)-f; m=min(m,dot(d,d)); } return 1.-sqrt(m); }
+float fb(vec3 p){ return vn(p)*.5+vn(p*2.03+7.)*.27+vn(p*4.1+3.)*.15+vn(p*8.3)*.08; }
+const float B=1100.,T=2900.;
+float dens(vec3 p,bool fino){ float y=(p.y-B)/(T-B); if(y<0.||y>1.) return 0.; vec3 q=p*.00022; float cob=fb(vec3(q.xz*1.15,2.7)),gr=vn(vec3(q.xz*.38,9.1)); float c=smoothstep(.40,.80,cob+(gr-.5)*.55-.10*smoothstep(3200.,900.,length(p.xz))); if(c<.02) return 0.;
+  float alt=mix(.16,1.05,pow(c,1.25)); float perfil=smoothstep(0.,.07,y)*(1.-smoothstep(alt*.35,alt,y)); vec3 m=q+(vec3(vn(q*9.),vn(q*9.+4.),vn(q*9.+8.))-.5)*.05; float forma=wo(m*vec3(4.2,4.8,4.2))*.55+wo(m*9.5+5.)*.30+wo(m*19.)*.15; float d=perfil*(.35+.95*c)-(1.-forma)*1.02+.10; if(d<-.16) return 0.;
+  if(fino){ float e=wo(m*37.+2.)*.45+wo(m*76.)*.33+vn(q*150.)*.22; d-=(1.-e)*.42*(1.-smoothstep(.05,.62,d)); } else d-=.14; return clamp(d*2.1,0.,1.); }
+void main(){ vec2 u=vec2(gl_FragCoord.x/4096.,mod(gl_FragCoord.y,1024.)/1024.); float a=(u.x-.5)*6.2831853,e=pow(u.y,1.45)*1.5708; vec3 d=vec3(sin(a)*cos(e),sin(e),cos(a)*cos(e)); float al=0.,li=.8;
+  if(d.y>.012){ li=0.; float t0=B/d.y,t1=min(T/d.y,30000.),n=float(hh(ivec3(gl_FragCoord.xy,3))&255u)/255.; const int N=110; float dt=(t1-t0)/float(N),tr=1.; dt=min(dt,140.+t0*.004); float t=t0+dt*n; float g=dot(d,sol),fase=.72+.55*pow(max(g,0.),6.);
+    for(int i=0;i<N;i++){ if(t>t1||tr<.01) break; vec3 p=d*t; float k=dens(p,true); if(k>.004){ float s=0.,ds=70.; vec3 l=p; for(int j=0;j<7;j++){ l+=sol*ds; s+=dens(l,j<3)*ds; ds*=1.42; } float luz=exp(-s*.0052)*.72+exp(-s*.0012)*.28; float y=(p.y-B)/(T-B),po=1.-exp(-k*26.*.35); float ceu=.30+.70*smoothstep(0.,.5,y); float L=luz*fase*mix(.55,1.,po)*.86+ceu*.16; float x=1.-exp(-k*dt*.0085); al+=tr*x; li+=tr*x*clamp(L,0.,1.4); tr*=1.-x; } t+=dt; }
+    li=al>.003?li/al:.8; float lg=smoothstep(.03,.13,d.y); al*=lg;
+    { vec2 c=d.xz/(d.y+.10); vec2 r=vec2(c.x*.8+c.y*.6,-c.x*.6+c.y*.8); float w=fb(vec3(r.x*.55+fb(vec3(c*.8,4.))*1.1,r.y*2.6,8.)),v=fb(vec3(c*.42,1.3)); float ci=smoothstep(.50,.86,w)*smoothstep(.42,.66,v)*.42*smoothstep(.06,.30,d.y); li=(li*al+.92*ci*(1.-al))/max(al+ci*(1.-al),.001); if(al+ci<.002) li=.8; al=al+ci*(1.-al); } }
+  o=vec4(vec3(parte>.5?clamp(li,0.,1.):al),1.); }`)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(p)); gl.useProgram(p); gl.bindVertexArray(gl.createVertexArray());
+gl.uniform3f(gl.getUniformLocation(p, 'sol'), ...SOL); const lp = gl.getUniformLocation(p, 'parte'), px = new Uint8Array(4); gl.viewport(0, 0, W, H * 2); gl.enable(gl.SCISSOR_TEST); const Q = 128, t0 = performance.now(); let n = 0;
+for (let y = 0; y < H * 2; y += Q) for (let x = 0; x < W; x += Q) { gl.uniform1f(lp, y >= H ? 0 : 1); gl.scissor(x, y, Q, Q); gl.drawArrays(gl.TRIANGLES, 0, 3); if (++n % 6 === 0) { gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); await new Promise(r => setTimeout(r)); window.feito = n / (W / Q * H * 2 / Q); } }
+window.ms = performance.now() - t0; window.salva = async () => { const f = document.createElement('canvas'); f.width = W; f.height = H * 2; f.getContext('2d').drawImage(c, 0, 0); const b = await new Promise(r => f.toBlob(r, 'image/webp', .86)); await fetch('../jogo/arte/ceu-nuvens.webp', { method: 'POST', body: b }); return b.size; }; if (location.search === '?grava') window.kb = await salva(); window.pronto = true;
+</script></body></html>

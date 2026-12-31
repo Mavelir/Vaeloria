@@ -1,5 +1,6 @@
 // O poste de cristal: um cajado de madeira torta, abraçado por peças douradas que seguram um cristal transparente aceso por dentro.
 import * as T from 'three';
+import { SOL_GLSL } from './ceu.js';
 import { U } from './blocos.js';
 import { feitoDe } from './superficies.js';
 const V = (x, y, z) => new T.Vector3(x, y, z);
@@ -26,7 +27,7 @@ let mCri; const materialCristal = () => mCri ||= new T.ShaderMaterial({ transpar
     void main(){ vec3 V=normalize(l-o),N=normalize(n); bool dentro=dot(N,V)>0.; if(dentro) N=-N; float nv=abs(dot(N,V)),fr=pow(1.-nv,2.6); vec3 r=refract(V,N,.70);
       float pulsa=.88+.12*sin(uT*1.3+fase)+.05*sin(uT*3.7+fase*2.); vec2 d2=r.xz; float s=max(0.,-dot(l.xz,d2)/max(dot(d2,d2),.02)); vec3 q=l+r*min(s,.5); float d=length(q.xz),alto=exp(-pow(abs(q.y+.02)*3.4,2.)),nucleo=exp(-d*d*1500.)*alto,aura=exp(-d*d*150.)*exp(-pow(abs(q.y+.02)*2.5,2.));
       float veu=0.; for(int i=1;i<4;i++){ vec3 k=l+r*float(i)*.055; veu+=smoothstep(.52,.80,ru(k*vec3(17.,7.,17.)+vec3(0.,-uT*.10,fase))); } veu/=3.; // véus e fiapos de luz lá dentro
-      float a=min(b.x,min(b.y,b.z)),larg=fwidth(a),aresta=1.-smoothstep(larg*.6,larg*1.9+.012,a); vec3 R=reflect(V,N); float brilho=pow(max(dot(R,normalize(vec3(.5,.62,-.42))),0.),50.);
+      float a=min(b.x,min(b.y,b.z)),larg=fwidth(a),aresta=1.-smoothstep(larg*.6,larg*1.9+.012,a); vec3 R=reflect(V,N); float brilho=pow(max(dot(R,${SOL_GLSL}),0.),50.);
       vec3 c=vec3(.10,.52,.50)*(.35+.5*fr)+vec3(.20,.95,.84)*aura*.52*pulsa+vec3(.95,1.05,.92)*nucleo*1.25*pulsa+vec3(.45,1.,.90)*veu*.40*(.35+aura)+vec3(.70,1.,.94)*aresta*(.34+.30*aura)+vec3(.85,.95,.88)*fr*.35+vec3(1.,.96,.85)*brilho*1.2;
       float al=.10+.32*fr+.42*aura*pulsa+nucleo*.8+.25*veu*aura+aresta*.38+brilho; if(dentro) al*=.55; gl_FragColor=vec4(c,clamp(al,0.,.96));\n${FIM}}` });
 
