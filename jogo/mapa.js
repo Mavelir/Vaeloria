@@ -5,9 +5,13 @@ import { LUGARES, TRILHAS, CASAS, LOJAS, CASINHAS, BARRACAS, PAPEL } from './mun
 export const QUADRO = { x0: 0, z0: 0, w: 1344, h: 756 }, QUADRO_CASA = { x0: -8.6, z0: -3.8, w: 18.2, h: 17 };
 export const NOMES = { quarto: 'Quarto', corredor: 'Corredor', sala: 'Sala', liven: 'Liven', zarri: 'Zarri', myra: 'Myra', banheiro: 'Banho', cozinha: 'Cozinha' };
 const TAU = Math.PI * 2, trava = (v, a, b) => Math.min(b, Math.max(a, v)), pinturas = {};
+export const QUADRO_MUNDO = { x0: 24, z0: 44, w: 712, h: 464 }; // o mundo inteiro, nas unidades do mapa-múndi
+// onde cada região fica no mundo. A névoa das terras de longe já vem pintada na imagem: nada do que falta descobrir aparece
+export const REGIOES = [['halwen', 154, 258], ['r1', 88, 246], ['r2', 108, 290], ['r3', 216, 282], ['r4', 153, 318]], LONGE = [[330, 136], [630, 232], [328, 436], [653, 440]];
 // se a internet falhar no meio, tenta de novo até a pintura chegar (cada vez com mais calma)
 const leva = async (n, vez = 0) => { try { const r = await fetch(new URL(`./arte/${n}.webp`, import.meta.url), { signal: AbortSignal.timeout(60000) }); if (!r.ok) throw Error(r.status); const b = await r.blob(); pinturas[n] = await createImageBitmap(b); if (n === 'mapa-vaeloria') pinturas.pequena = await createImageBitmap(pinturas[n], { resizeWidth: 2016, resizeHeight: 1134, resizeQuality: 'high' }); } catch (e) { console.warn('mapa', n, vez, e); setTimeout(leva, Math.min(30000, 1500 * 2 ** vez), n, vez + 1); } };
 let indo; export const carregaMapas = () => indo ||= Promise.all([leva('mapa-vaeloria'), leva('mapa-casa')]);
+const pedidas = new Set(), folha = id => { const n = 'mapa-' + id; if (!pinturas[n] && !pedidas.has(n)) { pedidas.add(n); leva(n); } return pinturas[n]; };
 
 // --- do mundo para a pintura: a pintura não é uma planta, então cada lugar e cada curva de trilha tem o seu ponto nela,
 // e uma folha elástica (thin-plate spline) acha o resto. Assim a setinha anda por cima das trilhas pintadas.
@@ -34,14 +38,14 @@ export const ponto = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, TAU); c.
 
 const fundo = (c, w, h) => { const g = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.hypot(w, h) / 2); g.addColorStop(0, '#14251d'); g.addColorStop(1, '#060d0a'); c.fillStyle = g; c.fillRect(0, 0, w, h); };
 // (cx, cz) = centro, nas medidas do mapa; e = pontos de tela por medida; m = tamanho dos sinais; t = tempo
-export function desenhaMundo(c, { w, h, cx, cz, e, m, nomes, vistos, onde, t = 0 }) {
+export function desenhaMundo(c, { w, h, cx, cz, e, m, nomes, vistos, onde, t = 0, sai = () => 0 }) {
   const X = x => (x - cx) * e + w / 2, Z = z => (z - cz) * e + h / 2, a = nomes ? pinturas['mapa-vaeloria'] : pinturas.pequena, Q = QUADRO; fundo(c, w, h); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; if (a) c.drawImage(a, X(0), Z(0), Q.w * e, Q.h * e);
   else if (nomes) letra(c, 'Abrindo o mapa…', w / 2, h / 2, 22 * m);
   nuvem ||= fazNuvem(); const some = l => l.id !== 'vila' && !vistos.includes(l.id);
   if (nomes) { // luzinhas que correm pelas trilhas, da vila para fora
     c.save(); c.globalCompositeOperation = 'lighter'; CAMINHOS.forEach(({ p, d, total }, k) => { for (let q = 0; q < 2; q++) { const v = (t * 26 + k * 31 + q * total / 2) % total; let i = 1; while (d[i] < v) i++; const u = (v - d[i - 1]) / (d[i] - d[i - 1]), f = Math.sin(v / total * Math.PI), px = X(p[i - 1][0] + (p[i][0] - p[i - 1][0]) * u), pz = Z(p[i - 1][1] + (p[i][1] - p[i - 1][1]) * u), r = 13 * m, g = c.createRadialGradient(px, pz, 0, px, pz, r); g.addColorStop(0, `rgba(255,240,180,${.9 * f})`); g.addColorStop(.3, `rgba(255,200,96,${.4 * f})`); g.addColorStop(1, 'rgba(255,180,60,0)'); c.fillStyle = g; c.fillRect(px - r, pz - r, r * 2, r * 2); } }); c.restore();
   }
-  for (const l of LUGARES) { const [x, z] = SITIO[l.id], falta = some(l); if (falta) { c.globalAlpha = .62; for (const [o, k] of [[0, 1], [2, .8]]) c.drawImage(nuvem, X(x - 118 + Math.sin(t * .25 + o + l.x) * 7), Z(z - 74 + Math.cos(t * .2 + o) * 3), 236 * e, 148 * e * k); c.globalAlpha = 1; letra(c, '?', X(x), Z(z - 6), nomes ? 34 * m : 22 * m, '#f7e6b8'); } else if (nomes) placa(c, l.nome, X(PLACAS[l.id][0]), Z(PLACAS[l.id][1]), 14 * m, onde === l.id); }
+  for (const l of LUGARES) { const [x, z] = SITIO[l.id], falta = some(l), resto = falta ? 1 : sai(l.id); if (resto) { c.globalAlpha = .62 * resto; for (const [o, k] of [[0, 1], [2, .8]]) c.drawImage(nuvem, X(x - 118 + Math.sin(t * .25 + o + l.x) * 7), Z(z - 74 + Math.cos(t * .2 + o) * 3), 236 * e, 148 * e * k); c.globalAlpha = 1; if (falta) letra(c, '?', X(x), Z(z - 6), nomes ? 34 * m : 22 * m, '#f7e6b8'); } if (!falta && nomes) placa(c, l.nome, X(PLACAS[l.id][0]), Z(PLACAS[l.id][1]), 14 * m, onde === l.id); }
   return [X, Z];
 }
 export function desenhaCasa(c, { w, h, cx, cz, e, m, nomes, onde }) {
@@ -49,5 +53,12 @@ export function desenhaCasa(c, { w, h, cx, cz, e, m, nomes, onde }) {
   for (const id in SALAS) { const s = SALAS[id], v = [X(s.x0), Z(s.z0), (s.x1 - s.x0) * e, (s.z1 - s.z0) * e]; if (id !== onde) { c.fillStyle = '#0a160f73'; c.fillRect(...v); } else { c.strokeStyle = '#ffd98a'; c.lineWidth = 2.4 * m; c.shadowColor = '#ffc34f'; c.shadowBlur = 12 * m; c.strokeRect(...v); c.shadowBlur = 0; } if (nomes) placa(c, NOMES[id] || id, v[0] + v[2] / 2, v[1] + v[3] / 2, 12.500 * m, id === onde); }
   return [X, Z];
 }
+// o mundo inteiro. nomes: { id: nome }; aberta(id): já foi alcançada; eu: [região, x, z, giro]
+export function desenhaGlobo(c, { w, h, cx, cz, e, m, t = 0, nomes, aberta, sai, eu }) {
+  const X = x => (x - cx) * e + w / 2, Z = z => (z - cz) * e + h / 2, a = folha('mundo'), Q = QUADRO_MUNDO; fundo(c, w, h); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; if (!a) { letra(c, 'Abrindo o mapa…', w / 2, h / 2, 22 * m); return; } c.drawImage(a, X(Q.x0), Z(Q.z0), Q.w * e, Q.h * e); const A = folha('arvelin'); if (A) c.drawImage(A, X(22), Z(156), 236 * e, 236 * e); nuvem ||= fazNuvem();
+  for (const [id, x, z] of REGIOES) { const falta = !aberta(id), k = falta ? 1 : sai(id); if (k) { c.globalAlpha = .7 * k; for (const o of [0, 2]) c.drawImage(nuvem, X(x - 46 + Math.sin(t * .25 + o + x) * 2), Z(z - 33 + Math.cos(t * .2 + o) * 1.5), 92 * e, 66 * e); c.globalAlpha = 1; } }
+  for (const [id, x, z] of REGIOES) if (!aberta(id)) letra(c, '?', X(x), Z(z), 24 * m, '#f7e6b8'); else placa(c, nomes[id], X(x), Z(z) + 30 * m, 13 * m, eu[0] === id);
+  for (const [x, z] of LONGE) letra(c, '?', X(x), Z(z), 42 * m, '#d9cfa4'); letra(c, 'Arvelin', X(144), Z(196), 24 * m, '#f0cf83'); const r = REGIOES.find(r => r[0] === eu[0]) || REGIOES[0]; seta(c, X(r[1] + eu[1] / 620 * 16), Z(r[2] + eu[2] / 620 * 16), eu[3], m * 1.3, .65 + Math.sin(t * 2.4) * .35);
+}
 // o quanto dá para arrastar sem sair da pintura
-export const limita = (q, casa, w, h) => { const Q = casa ? QUADRO_CASA : QUADRO, mx = Math.max(0, Q.w / 2 - w / q.e / 2), mz = Math.max(0, Q.h / 2 - h / q.e / 2), x = Q.x0 + Q.w / 2, z = Q.z0 + Q.h / 2; q.cx = trava(q.cx, x - mx, x + mx); q.cz = trava(q.cz, z - mz, z + mz); };
+export const limita = (q, casa, w, h) => { const Q = casa === 'mundo' ? QUADRO_MUNDO : casa ? QUADRO_CASA : QUADRO, mx = Math.max(0, Q.w / 2 - w / q.e / 2), mz = Math.max(0, Q.h / 2 - h / q.e / 2), x = Q.x0 + Q.w / 2, z = Q.z0 + Q.h / 2; q.cx = trava(q.cx, x - mx, x + mx); q.cz = trava(q.cz, z - mz, z + mz); };
