@@ -32,7 +32,9 @@ function mapaDoChao() {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = ((i + .5) / N - .5) * LADO, z = ((j + .5) / N - .5) * LADO; const k0 = (j * N + i) * 4; d[k0 + 3] = hf(ruido(x * .33 + 4, z * .33 + 4)); if (Math.hypot(x, z) > 236) continue; const h = altura(x, z), k = (j * N + i) * 4, [fo] = pisoEm(x, z), ralo = 1 - .97 * S(.22, .50, fo + (ruido(x * .9 + 2, z * .9) - .5) * .45); d[k] = hf(h); /* onde a folha seca cobre, sobra só um tufo aqui e outro ali */ d[k + 1] = hf(tem[j * N + i] = S(.8, 2, noCaminho(x, z)) * S(-.05, .3, h) * (ocupa(x, z, 4.4) || beira(x, z) < 1.3 || Math.hypot(x + 4.4, z - 8.7) < 2.3 ? 0 : 1) * (.5 + ruido(x * .3, z * .3) * .8) * ralo); d[k + 2] = hf((ocupa(x, z, 4.2) || Math.hypot(x, z) < 5 || h < 0 ? 0 : 1) * (.07 + .93 * fo)); /* folhas secas: mais onde a mata fecha */ }
   const t = new T.DataTexture(d, N, N, T.RGBAFormat, T.HalfFloatType); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true;
   const nasce = (i, j) => { const q = v => Math.min(N - 1, Math.max(0, v / LADO * N + N / 2 | 0)); for (let z = q(j * C) - 1; z <= q((j + 1) * C) + 1; z++) for (let x = q(i * C) - 1; x <= q((i + 1) * C) + 1; x++) if (tem[Math.min(N - 1, Math.max(0, z)) * N + Math.min(N - 1, Math.max(0, x))] > .04) return true; return false; };
-  return { t, nasce };
+  // sem grama nos círculos da lista; chamar de novo devolve o que não está mais nela
+  const raspados = new Map(), raspa = lista => { for (const [k, v] of raspados) { d[k + 1] = v[0]; d[k + 2] = v[1]; tem[k / 4] = v[2]; } raspados.clear(); for (const l of lista) { const e = LADO / N, a = v => Math.floor((v / LADO + .5) * N); for (let j = a(l.z - l.r) - 1; j <= a(l.z + l.r) + 1; j++) for (let i = a(l.x - l.r) - 1; i <= a(l.x + l.r) + 1; i++) { if (i < 0 || j < 0 || i >= N || j >= N || Math.hypot(((i + .5) / N - .5) * LADO - l.x, ((j + .5) / N - .5) * LADO - l.z) > l.r + e * .3) continue; const k = (j * N + i) * 4; if (!raspados.has(k)) raspados.set(k, [d[k + 1], d[k + 2], tem[k / 4]]); d[k + 1] = d[k + 2] = 0; tem[k / 4] = 0; } } t.needsUpdate = true; };
+  return { t, nasce, raspa };
 }
 
 // ---------- os fios ----------
@@ -68,7 +70,7 @@ function tufosDaBeira() {
 }
 
 export function criaGrama(cena, U) {
-  const { t, nasce } = mapaDoChao(); U.uAlt.value = t;
+  const { t, nasce, raspa } = mapaDoChao(); U.uAlt.value = t;
   const rastro = Array.from({ length: RASTRO }, () => new T.Vector4(0, 0, 0, -99)), Q = { uRaio: { value: new T.Vector2(8.5, 17) }, uRastro: { value: rastro } };
   const mat = (pisa, solto) => { const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }); m.customProgramCacheKey = () => 'grama' + pisa + !!solto; m.onBeforeCompile = s => { Object.assign(s.uniforms, U, Q);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -95,7 +97,7 @@ export function criaGrama(cena, U) {
     const perto = fios.filter(f => Math.hypot(f.x - cx, f.z - cz) < .36).map(f => ({ ...f, x: f.x - cx + C / 2, z: f.z - cz + C / 2 })), celas = tufosDaBeira(), total = celas.reduce((s, c) => s + c.n, 0), nv = [canteiro(perto, 3), canteiro(perto.filter(f => f.u < B), 2, 1.35), canteiro(perto.filter(f => f.u < A), 1, 2.1)].map((g, i) => { g.setAttribute('iC', new T.InstancedBufferAttribute(new Float32Array(total * 4), 4).setUsage(T.DynamicDrawUsage)); g.setAttribute('iY', new T.InstancedBufferAttribute(new Float32Array(total * 3), 3).setUsage(T.DynamicDrawUsage)); const m = new T.Mesh(g, mat(!i, true)); m.frustumCulled = false; m.receiveShadow = true; m.layers.set(CAMADA.miudos); grupo.add(m); return m; });
     recorta(cena, olho => { const q = [0, 0, 0]; for (const c of celas) { const d = Math.hypot(Math.max(0, Math.abs(c.x - olho.x) - 2), Math.max(0, Math.abs(c.z - olho.z) - 2)); if (d > ALCANCE) continue; bola.center.set(c.x, c.y, c.z); bola.radius = c.r; if (!fru.intersectsSphere(bola)) continue; const n = d < Q.uRaio.value.x * .94 ? 0 : d < Q.uRaio.value.y * .95 ? 1 : 2, g = nv[n].geometry.attributes; g.iC.array.set(c.a, q[n] * 4); g.iY.array.set(c.b, q[n] * 3); q[n] += c.n; } nv.forEach((m, n) => { m.geometry.instanceCount = q[n]; m.visible = q[n] > 0; for (const [k, t] of [['iC', 4], ['iY', 3]]) { const a = m.geometry.attributes[k]; a.clearUpdateRanges(); a.addUpdateRange(0, q[n] * t); a.needsUpdate = true; } }); }); niveis.push(...nv); }
   const ult = new T.Vector3(1e6, 0, 0);
-  return { grupo, niveis, rastro,
+  return { grupo, niveis, rastro, raspa(l) { raspa(l); vivos.clear(); },
     anima(dt, p) { rastro[0].set(p.x, p.z, 1, p.y); for (let i = 1; i < RASTRO; i++) rastro[i].z *= Math.exp(-dt * 1.15); if (ult.distanceTo(p) > .42) { rastro.splice(1, 0, rastro.pop()); rastro[1].set(ult.x > 1e5 ? p.x : ult.x, ult.x > 1e5 ? p.z : ult.z, .95, ult.x > 1e5 ? p.y : ult.y); ult.copy(p); } },
     alivia() { k = Math.max(.5, k - .12); Q.uRaio.value.set(8.5 * k, 17 * k); }, // computador apertado: a grama detalhada fica só bem perto
     conta: () => niveis.map(m => m.geometry.index.count / 3 * m.geometry.instanceCount) };

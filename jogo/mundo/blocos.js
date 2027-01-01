@@ -2,7 +2,7 @@
 // frustum culling (por bloco), occlusion culling (consulta à placa de vídeo) e LOD com troca suave.
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { LAGO, AGUA, LADO, S, dado, ruido, altura, noCaminho, livre, ocupa } from './terreno.js';
+import { LAGO, AGUA, LADO, S, dado, ruido, altura, noCaminho, livre, ocupa, LIMPAS, limpo } from './terreno.js';
 import { beira, noRiacho, RIACHO, LAGUINHO } from './morro.js';
 import { CAMADA, sssFolha } from '../efeitos.js';
 import { texChao, pinta, amassa } from './pintura.js';
@@ -109,6 +109,7 @@ export function criaBlocos(cena, oclusao, mPedra) {
     for (let k = 0; k < 44; k++) { const x = x0 + r() * BLOCO, z = z0 + r() * BLOCO, y = altura(x, z), e = .7 + r() * .9, gi = r() * 6; if (r() > .34 + mt(x, z) || y < .1 || !livre(x, z) || noCaminho(x, z) < 1.2 || ruido(x * .11 + 40, z * .11) < .42 || Math.hypot(x, z) > 215) continue; ls.push({ x, y: y - .03, z, e, gi, cor: cor.setScalar(.8 + r() * .35).clone() }); }
     for (let k = 0; k < 16; k++) { const x = x0 + r() * BLOCO, z = z0 + r() * BLOCO, y = altura(x, z), e = .8 + r() * .7, gi = r() * 6; if (y < .1 || !livre(x, z) || noCaminho(x, z) < 1 || r() < mt(x, z) * .6 || Math.hypot(x, z) > 215) continue; lg.push({ x, y: y - .03, z, e, gi, cor: cor.setScalar(.85 + r() * .25).clone() }); }
     for (let k = 0; k < 2; k++) { const x = x0 + 2 + r() * (BLOCO - 4), z = z0 + 2 + r() * (BLOCO - 4), gi = r() * 6, e = .8 + r() * .6, ux = Math.cos(gi), uz = -Math.sin(gi), y = altura(x, z); if (r() > mt(x, z) * .8 || y < .2 || !livre(x, z, 1.5) || noCaminho(x, z) < 3.4 || Math.hypot(x, z) > 205 || Math.abs(altura(x + ux * 1.3 * e, z + uz * 1.3 * e) - altura(x - ux * 1.3 * e, z - uz * 1.3 * e)) > .5 || solidos.some(s => Math.hypot(s.x - x, s.z - z) < 1.9 * e)) continue; lt.push({ x, y: y + .13 * e, z, e, gi }); for (const q of [-.9, 0, .9]) solidos.push({ x: x + ux * q * e, z: z + uz * q * e, r: .34 * e, top: y + .36 * e, base: -9 }); }
+    if (LIMPAS.length) { const fica = a => !limpo(a.x, a.z), tira = (l, f) => l.splice(0, l.length, ...l.filter(f)); for (const l of [lf, ls, lg]) tira(l, fica); for (const l of [lp, lt, solidos]) tira(l, a => !limpo(a.x, a.z, true)); }
     const pe = a => { o.position.set(a.x, a.y, a.z); o.rotation.set(0, a.gi, 0); o.scale.setScalar(a.e); }; la.forEach((l, t) => arv[t].forEach((geo, n) => malha(geo, mArv[n], l, [n], pe, n < 2))); arb.forEach((geo, n) => malha(geo, mArb[n], lb, [n], pe, !n)); malha(pedra[0], mPedra, lp, [0], pe, true); malha(pedra[1], mPedra, lp, [1], pe, false); malha(flor('mata', 0), mMata[0], lf, [0], pe, false); malha(flor('mata', 1), mMata[1], lf, [0, 1], pe, false); if (lf.length) for (const n of [-1, -2]) g.children.at(n).layers.set(CAMADA.miudos); malha(feto, mFlor, ls, [0, 1], pe, false); if (ls.length) g.children.at(-1).layers.set(CAMADA.miudos); malha(tufo, mFlor, lg, [0], pe, false); if (lg.length) g.children.at(-1).layers.set(CAMADA.miudos); malha(caido, mTronco, lt, [0, 1], pe, true);
     cena.add(g); b.v = oclusao.vigia(g, new T.Box3(new T.Vector3(x0 - 2, min - 1, z0 - 2), new T.Vector3(x0 + BLOCO + 2, max + (la.some(l => l.length) ? 13 : 2), z0 + BLOCO + 2))); return b;
   }
@@ -117,7 +118,9 @@ export function criaBlocos(cena, oclusao, mPedra) {
     b.fios = []; b.raiz = []; for (let k = 0; k < 9; k++) { const l = b.troncos.filter(t => Math.min(2, (t.x - x0) / BLOCO * 3 | 0) + 3 * Math.min(2, (t.z - z0) / BLOCO * 3 | 0) === k); if (!l.length) continue; const { g, fios } = raizesDe(l, chao), r = new T.Mesh(g, mRaiz); b.fios.push(...fios); g.computeBoundingSphere(); r.receiveShadow = true; r.layers.set(CAMADA.miudos); b.g.add(r); b.raiz.push(r); } };
   const morre = b => { b.raiz?.forEach(r => r.geometry.dispose()); b.g.traverse(m => { if (m.userData.chao) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); }); cena.remove(b.g); oclusao.larga(b.v); };
   const fila = []; let ui = 1e9, uj = 1e9;
-  return { blocos, estat: { vivos: 0, tapados: 0 },
+  return { blocos, estat: { vivos: 0, tapados: 0 }, moldes: { arv, mArv, arb, mArb, caido, mTronco, mFlor },
+    // refaz os blocos tocados por uma clareira
+    refaz(x, z, r) { for (const [k, b] of [...blocos]) if (Math.abs(b.cx - x) < BLOCO / 2 + r && Math.abs(b.cz - z) < BLOCO / 2 + r) { morre(b); blocos.set(k, nasce(b.i, b.j)); } },
     anima(p, olho, limite = 1) {
       const ci = Math.floor(p.x / BLOCO), cj = Math.floor(p.z / BLOCO); if (ci !== ui || cj !== uj) { ui = ci; uj = cj; fila.length = 0; const n = Math.ceil(ALCANCE / BLOCO); for (let i = ci - n; i <= ci + n; i++) for (let j = cj - n; j <= cj + n; j++) { const d = Math.hypot((i + .5) * BLOCO - p.x, (j + .5) * BLOCO - p.z); if (d < ALCANCE && Math.abs(i + .5) * BLOCO < 240 && Math.abs(j + .5) * BLOCO < 240 && !blocos.has(i + ',' + j)) fila.push([d, i, j]); } fila.sort((a, b) => a[0] - b[0]); for (const [k, b] of blocos) if (Math.hypot(b.cx - p.x, b.cz - p.z) > ALCANCE + BLOCO) { morre(b); blocos.delete(k); } }
       while (limite-- > 0 && fila.length) { const [, i, j] = fila.shift(); blocos.set(i + ',' + j, nasce(i, j)); }

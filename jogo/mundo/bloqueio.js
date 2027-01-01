@@ -55,16 +55,21 @@ export class Bloqueio {
 
 // ---------- feitura (só na oficina) ----------
 const MOLE = /^(florvida|vida\{|some|agua)/, chaveDe = m => m.customProgramCacheKey ? m.customProgramCacheKey() : '';
-export function gera(cena, opcoes = {}) {
-  const Q = new Map(), v = [new T.Vector3(), new T.Vector3(), new T.Vector3()], M = new T.Matrix4(), conta = {}, dado = (i, j) => { const I = floor(i / N), J = floor(j / N), c = chave(I, J); let q = Q.get(c); if (!q) { let b = 99; for (let a = 0; a <= 8; a++) for (let e = 0; e <= 8; e++) b = min(b, altura((I + a / 8) * L, (J + e / 8) * L)); Q.set(c, q = { I, J, base: b - .25, d: new Uint32Array(N * N * 2) }); } return q; };
-  const ponto = (x, y, z) => { const i = floor(x / C), j = floor(z / C), q = dado(i, j), n = floor((y - q.base) / C); if (n < 0 || n > 63) return; q.d[((j % N + N) % N * N + (i % N + N) % N) * 2 + (n >> 5)] |= 1 << (n & 31); };
+// passa as formas de um objeto para quadradinhos: chama ponto(x, y, z) por toda a superfície
+export function riscador(ponto, conta = {}) {
+  const v = [new T.Vector3(), new T.Vector3(), new T.Vector3()], M = new T.Matrix4();
   const tri = () => { const [a, b, c] = v, m = max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)), n = max(1, ceil(m / (C * .45))); if (m > 60) return; for (let i = 0; i <= n; i++) for (let j = 0; j <= n - i; j++) { const s = i / n, t = j / n, u = 1 - s - t; ponto(a.x * u + b.x * s + c.x * t, a.y * u + b.y * s + c.y * t, a.z * u + b.z * s + c.z * t); } };
   const malha = o => {
     const g = o.geometry, p = g.attributes.position, ix = g.index, total = ix ? ix.count : p.count, mats = [].concat(o.material), so = m => m && !m.isShaderMaterial && !MOLE.test(chaveDe(m)) && !m.userData.mole && !(m.transparent && m.opacity < .9), grupos = mats.length > 1 && g.groups.length ? g.groups : [{ start: 0, count: total, materialIndex: 0 }];
     for (let k = 0, K = o.isInstancedMesh ? o.count : 1; k < K; k++) { if (o.isInstancedMesh) { o.getMatrixAt(k, M); M.premultiply(o.matrixWorld); } else M.copy(o.matrixWorld);
       for (const G of grupos) { if (!so(mats[G.materialIndex] || mats[0])) continue; for (let i = G.start; i < min(total, G.start + G.count); i += 3) { for (let q = 0; q < 3; q++) v[q].fromBufferAttribute(p, ix ? ix.getX(i + q) : i + q).applyMatrix4(M); tri(); } conta[o.name || 'peças'] = (conta[o.name || 'peças'] || 0) + 1; } } };
   const anda = o => { if (o.userData.mole || o.isSprite || o.isLight || o.isSkinnedMesh) return; if (o.isMesh && o.geometry) malha(o); if (o.isLOD || o.userData.niveis) { anda(o.children[0]); return; } for (const f of o.children) anda(f); };
-  cena.updateMatrixWorld(true); for (const g of opcoes.lista || cena.children) anda(g);
+  return anda;
+}
+export function gera(cena, opcoes = {}) {
+  const Q = new Map(), conta = {}, dado = (i, j) => { const I = floor(i / N), J = floor(j / N), c = chave(I, J); let q = Q.get(c); if (!q) { let b = 99; for (let a = 0; a <= 8; a++) for (let e = 0; e <= 8; e++) b = min(b, altura((I + a / 8) * L, (J + e / 8) * L)); Q.set(c, q = { I, J, base: b - .25, d: new Uint32Array(N * N * 2) }); } return q; };
+  const ponto = (x, y, z) => { const i = floor(x / C), j = floor(z / C), q = dado(i, j), n = floor((y - q.base) / C); if (n < 0 || n > 63) return; q.d[((j % N + N) % N * N + (i % N + N) % N) * 2 + (n >> 5)] |= 1 << (n & 31); };
+  const anda = riscador(ponto, conta); cena.updateMatrixWorld(true); for (const g of opcoes.lista || cena.children) anda(g);
   // escada, ponte e chão de pedra são para pisar: ali o bloqueio começa acima do degrau
   let limpo = 0; for (const q of Q.values()) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = (j * N + i) * 2; if (!q.d[k] && !q.d[k + 1]) continue; const x = (q.I * N + i + .5) * C, z = (q.J * N + j + .5) * C; let h = -99; if (naEscada(x, z, 1.32)) for (const [a, b] of [[0, 0], [.2, 0], [-.2, 0], [0, .2], [0, -.2], [.3, .3], [-.3, .3], [.3, -.3], [-.3, -.3]]) h = max(h, degrau(x + a, z + b)); if (h < -50) continue; for (let n = 0; n < 64 && q.base + (n + 1) * C <= h + .17; n++) if (q.d[k + (n >> 5)] >>> (n & 31) & 1) { q.d[k + (n >> 5)] &= ~(1 << (n & 31)); limpo++; } }
   const B = new Bloqueio(); for (const q of Q.values()) B.m.set(chave(q.I, q.J), q);

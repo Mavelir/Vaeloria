@@ -3,12 +3,12 @@
 import * as T from 'three';
 import { LUGARES } from './mundo/terreno.js';
 import { enfeita } from './ornamentos.js';
-import { NOMES, QUADRO, QUADRO_CASA, noMapa, carregaMapas, desenhaMundo, desenhaCasa, seta, ponto, letra, limita } from './mapa.js';
+import { NOMES, QUADRO, QUADRO_CASA, noMapa, carregaMapas, desenhaMundo, desenhaCasa, seta, ponto, letra, limita, doPapel, noClique, naPintura } from './mapa.js';
 const $ = i => document.getElementById(i), trava = (v, a, b) => Math.min(b, Math.max(a, v)), CASA = [QUADRO_CASA.x0 + QUADRO_CASA.w / 2, QUADRO_CASA.z0 + QUADRO_CASA.h / 2];
 
-export function criaHud({ memoria, guarda, estado, som, aoAbrir, aoFechar }) {
+export function criaHud({ memoria, guarda, estado, som, aoAbrir, aoFechar, vai }) {
   enfeita(); const mini = $('mini'), g = mini.getContext('2d'), grande = $('mapao'), G = grande.getContext('2d'), painel = $('mapa'), vida = { v: 1 }, poder = { v: 1 };
-  let relogio = 0, antes = {}, tarefa, lugar, vista = null, quadro = 0, ultimo = 0; const vistos = () => memoria().lugares ||= [];
+  let relogio = 0, antes = {}, tarefa, lugar, vista = null, quadro = 0, ultimo = 0; const LIVRE = !!window.VAELORIA_EDITAVEL, todos = LUGARES.map(l => l.id), vistos = () => LIVRE ? todos : memoria().lugares ||= [];
   const barra = (id, v) => { const p = Math.round(v * 100); if (antes[id] === p) return; antes[id] = p; const e = $(id); e.style.setProperty('--v', p / 100); e.querySelector('output').textContent = p + '%'; e.setAttribute('aria-valuenow', p); };
   const perto = s => s.casa ? s.onde : LUGARES.find(l => Math.hypot(s.x - l.x, s.z - l.z) < l.r + 4)?.id, nome = s => { const l = LUGARES.find(l => l.id === perto(s)); return s.casa ? NOMES[s.onde] || 'Em casa' : l && (l.id === 'vila' || vistos().includes(l.id)) ? l.nome : 'Floresta'; };
   function pequeno(s) {
@@ -24,12 +24,22 @@ export function criaHud({ memoria, guarda, estado, som, aoAbrir, aoFechar }) {
     const o = { w, h, cx: vista.cx, cz: vista.cz, e: vista.e * d, m: d * trava(r.height / 760, .6, 1.25), nomes: true, vistos: vistos(), onde: perto(s), t: tempo / 1000 }, [X, Z] = s.casa ? desenhaCasa(G, o) : desenhaMundo(G, o); if (s.liven) ponto(G, X(s.liven.x), Z(s.liven.z), 6 * o.m); const k = noMapa(s); seta(G, X(k.x), Z(k.z), k.giro, o.m * 1.5, .65 + Math.sin(tempo / 420) * .35);
     const v = G.createRadialGradient(w / 2, h / 2, h * .42, w / 2, h / 2, w * .62); v.addColorStop(0, '#0000'); v.addColorStop(1, s.casa ? '#030806c4' : '#03080670'); G.fillStyle = v; G.fillRect(0, 0, w, h);
   }
-  const roda = t => { if (painel.hidden) return quadro = 0; quadro = requestAnimationFrame(roda); if (t - ultimo < 30) return; ultimo = t; inteiro(t); };
+  // --- teleporte: um clique num lugar mostra o botão. No jogo, só vale para lugares já descobertos; no mundo editável, para qualquer ponto ---
+  const destino = $('destino'), botao = $('teleporta'); let meta = null;
+  const larga = () => { meta = null; destino.hidden = true; }, segue = () => { if (!meta || !vista) return; const r = grande.getBoundingClientRect(), x = (meta.u - vista.cx) * vista.e + r.width / 2, y = (meta.v - vista.cz) * vista.e + r.height / 2; destino.hidden = x < 0 || y < 0 || x > r.width || y > r.height; destino.classList.toggle('embaixo', y < 130); destino.style.left = trava(x, 120, r.width - 120) + 'px'; destino.style.top = y + 'px'; };
+  function escolhe(e) {
+    const s = estado(); if (s.casa || !vai || !vista) return; const r = grande.getBoundingClientRect(), u = vista.cx + (e.clientX - r.left - r.width / 2) / vista.e, v = vista.cz + (e.clientY - r.top - r.height / 2) / vista.e, l = noClique(u, v, trava(r.height / 760, .6, 1.25) / vista.e, !LIVRE);
+    if (l) { const sabe = LIVRE || l.id === 'vila' || vistos().includes(l.id), [a, b] = naPintura(l.x, l.z); meta = { u: LIVRE ? u : a, v: LIVRE ? v : b, lugar: l }; destino.firstChild.textContent = sabe ? l.nome : 'Ainda não descoberto'; botao.hidden = !sabe; destino.classList.toggle('falta', !sabe); }
+    else if (LIVRE) { const [x, z, erro] = doPapel(u, v); if (erro > 6 || Math.hypot(x, z) > 208) return larga(); const p = LUGARES.find(q => Math.hypot(x - q.x, z - q.z) < q.r + 8); meta = { u, v, x, z }; destino.firstChild.textContent = p ? 'Perto de: ' + p.nome : 'Floresta'; botao.hidden = false; destino.classList.remove('falta'); } else return larga();
+    segue(); if (!botao.hidden) botao.focus({ preventScroll: true });
+  }
+  botao.onclick = () => { const m = meta; if (!m) return; larga(); vai(m.lugar || m); };
+  const roda = t => { segue(); if (painel.hidden) return quadro = 0; quadro = requestAnimationFrame(roda); if (t - ultimo < 30) return; ultimo = t; inteiro(t); };
   const lista = s => { $('folhaMapa').classList.toggle('mundo', !s.casa); $('ondeMapa').textContent = s.casa ? 'A casa' : 'Vaeloria'; const l = s.casa ? Object.entries(NOMES).map(([id, n]) => [n, true, s.onde === id]) : LUGARES.map(l => [l.nome, l.id === 'vila' || vistos().includes(l.id), perto(s) === l.id]); $('lugares').replaceChildren(...l.map(([n, sabe, aqui]) => { const i = document.createElement('li'); i.textContent = sabe ? n : 'Ainda não descoberto'; i.className = (sabe ? '' : 'falta ') + (aqui ? 'aqui' : ''); return i; })); $('faltam').textContent = s.casa ? '' : `${vistos().length} de ${LUGARES.length - 1} descobertos`; };
   grande.addEventListener('wheel', e => { e.preventDefault(); if (!vista) return; const casa = estado().casa, r = grande.getBoundingClientRect(), px = e.clientX - r.left - r.width / 2, pz = e.clientY - r.top - r.height / 2, a = vista.e, min = cabe(casa); vista.e = trava(a * Math.exp(-e.deltaY * .0013), min, min * (casa ? 4 : 2.6)); vista.cx += px / a - px / vista.e; vista.cz += pz / a - pz / vista.e; }, { passive: false });
-  let pega = null; grande.addEventListener('pointerdown', e => { pega = [e.clientX, e.clientY]; try { grande.setPointerCapture(e.pointerId); } catch {} }); grande.addEventListener('pointermove', e => { if (!pega || !vista) return; vista.cx -= (e.clientX - pega[0]) / vista.e; vista.cz -= (e.clientY - pega[1]) / vista.e; pega = [e.clientX, e.clientY]; }); for (const k of ['pointerup', 'pointercancel']) grande.addEventListener(k, () => { pega = null; });
+  let pega = null, andou = 0; grande.addEventListener('pointerdown', e => { pega = [e.clientX, e.clientY]; andou = 0; try { grande.setPointerCapture(e.pointerId); } catch {} }); grande.addEventListener('pointermove', e => { if (!pega || !vista) return; andou += Math.hypot(e.clientX - pega[0], e.clientY - pega[1]); vista.cx -= (e.clientX - pega[0]) / vista.e; vista.cz -= (e.clientY - pega[1]) / vista.e; pega = [e.clientX, e.clientY]; }); for (const k of ['pointerup', 'pointercancel']) grande.addEventListener(k, e => { if (pega && k === 'pointerup' && andou < 6) escolhe(e); pega = null; });
   const H = { vida, poder, get aberto() { return !painel.hidden; }, get vista() { return vista; },
-    abre() { painel.hidden = false; vista = null; aoAbrir?.(); lista(estado()); inteiro(performance.now()); quadro ||= requestAnimationFrame(roda); $('fechaMapa').focus({ preventScroll: true }); som('folhas'); },
+    abre() { painel.hidden = false; vista = null; larga(); aoAbrir?.(); lista(estado()); inteiro(performance.now()); quadro ||= requestAnimationFrame(roda); $('fechaMapa').focus({ preventScroll: true }); som('folhas'); },
     fecha() { if (painel.hidden) return; painel.hidden = true; document.activeElement?.blur(); som('pisa'); aoFechar?.(); },
     prepara: carregaMapas,
     achou(id) { if (id === 'vila' || vistos().includes(id)) return; vistos().push(id); guarda(); },

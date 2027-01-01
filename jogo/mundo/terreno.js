@@ -43,5 +43,7 @@ export const FEIRA = [...BARRACAS.map(b => [b[0], b[1], 2.5]), ...[...LOJAS, ...
 export const ocupa = (x, z, folga) => emCasa(x, z, folga) || FEIRA.some(f => Math.hypot(x - f[0], z - f[1]) < f[2]);
 // onde cada construção fica na pintura do mapa (tecla R): o vilarejo e a clareira da feirinha saem um pouco maiores que o resto
 export const PAPEL = { vila: (x, z) => [672 + x * 4.6, 428 + z * 3.25], feira: (x, z) => [854 + (x - CLAREIRA.x) * 4.5, 377 + (z - CLAREIRA.z) * 3.2] };
+// clareiras abertas pelas alterações: { x, z, r, tudo } — "tudo" tira também as árvores; sem isso, só grama e flores
+export const LIMPAS = [], limpo = (x, z, arvore) => LIMPAS.some(l => (l.tudo || !arvore) && Math.hypot(x - l.x, z - l.z) < l.r);
 export const RESERVA = []; // chão já tomado pelas plantas e pedras de cada lugar: [x, z, raio]
 export const livre = (x, z, folga = 0) => LUGARES.every(l => Math.hypot(x - l.x, z - l.z) > l.limpo + folga) && RESERVA.every(a => Math.hypot(x - a[0], z - a[1]) > a[2]);

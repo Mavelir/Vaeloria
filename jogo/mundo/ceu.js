@@ -43,7 +43,7 @@ export function criaCeu(cena) {
   } catch (e) { console.warn('nuvens', vez, e); setTimeout(busca, Math.min(30000, 1500 * 2 ** vez), vez + 1); } }; busca();
   // o lugar onde ela está manda na luz; entre um lugar e outro as cores se misturam
   const agora = N.vila.map(v => v.isColor ? v.clone() : v), quer = agora.map(v => v.isColor ? v.clone() : v); let primeira = true;
-  return { domo, sol, raio, get raios() { return agora[9]; }, get viveza() { return agora[11]; },
+  return { domo, sol, raio, tons: N, get raios() { return agora[9]; }, get viveza() { return agora[11]; },
     anima(dt, t, p, olho) {
       let soma = 0; const pesos = LUGARES.map(l => { const [a, b] = ALC[l.id], w = S(b, a, Math.hypot(p.x - l.x, p.z - l.z)); soma += w; return w; }), resta = Math.max(0, 1 - soma), T0 = Math.max(1, soma);
       quer.forEach((v, i) => { if (v.isColor) { v.copy(N.mata[i]).multiplyScalar(resta); LUGARES.forEach((l, k) => { if (pesos[k]) { const c = N[l.id][i], w = pesos[k] / T0; v.r += c.r * w; v.g += c.g * w; v.b += c.b * w; } }); } else quer[i] = N.mata[i] * resta + LUGARES.reduce((s, l, k) => s + N[l.id][i] * pesos[k] / T0, 0); });
