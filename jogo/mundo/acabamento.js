@@ -10,9 +10,9 @@ import { U } from './blocos.js';
 const PI = Math.PI, TAU = PI * 2, DS = T.DoubleSide, { sin, cos, abs, min, max, hypot, round } = Math, V2 = l => l.map(p => new T.Vector2(...p));
 
 // o que se vê refletido embaixo de um telhado: a faixa clara do lado de fora, o chão escuro e um resto de luz de lanterna
-const REFLEXO = `vec3 reflexo(vec3 w){ float a=atan(w.x,w.z),f=smoothstep(-.10,.10,w.y)*smoothstep(.72,.42,w.y)*(.45+.55*smoothstep(-.1,.35,sin(a*3.+.7)+.35*sin(a*7.)));
+export const REFLEXO = `vec3 reflexo(vec3 w){ float a=atan(w.x,w.z),f=smoothstep(-.10,.10,w.y)*smoothstep(.72,.42,w.y)*(.45+.55*smoothstep(-.1,.35,sin(a*3.+.7)+.35*sin(a*7.)));
   return mix(vec3(.050,.042,.034),vec3(.095,.090,.085),smoothstep(-.4,.6,w.y))+vec3(.80,.86,.82)*f+vec3(1.,.55,.20)*.22*smoothstep(.72,.95,w.y); }`;
-const mundo = 'mat3(transpose(viewMatrix))';
+export const mundo = 'mat3(transpose(viewMatrix))';
 
 // ---------- vidro: parede fina, líquido que escurece no meio e clareia na borda, bolhas e luz atravessando ----------
 export const mVidro = new T.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: .14, transparent: true }); mVidro.userData.ordem = -2;
@@ -48,10 +48,10 @@ mVerniz.customProgramCacheKey = () => 'verniz'; mVerniz.onBeforeCompile = s => {
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uMedia; float gasta; ${REFLEXO}`)
     .replace('#include <map_fragment>', '').replace('#include <color_fragment>', `{ vec4 t=texture2D(map,vMapUv*vec2(.9,.6)); float g=dot(t.rgb,vec3(.333))/uMedia,m=dot(texture2D(map,vMapUv.yx*vec2(.43,.37)+.21).rgb,vec3(.333))/uMedia; float luz=dot(vColor,vec3(.333)); gasta=smoothstep(1.16,1.30,m+(g-1.)*.45)*step(.02,luz); diffuseColor.rgb=vColor*mix(1.,g,.42); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.40,.25,.14)*g,gasta*.80); }`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(.34+(1.-texture2D(map,vMapUv).a)*.8+gasta*.45,.2,1.);')
-    .replace('#include <opaque_fragment>', `{ vec3 V=normalize(vViewPosition); float f=.035+.42*pow(1.-max(dot(normal,V),0.),4.); outgoingLight+=reflexo(${mundo}*reflect(-V,normal))*f*(1.-gasta*.85); }\n#include <opaque_fragment>`); };
+    .replace('#include <opaque_fragment>', `{ vec3 V=normalize(vViewPosition); float f=.035+.42*pow(max(0.,1.-dot(normal,V)),4.); outgoingLight+=reflexo(${mundo}*reflect(-V,normal))*f*(1.-gasta*.85); }\n#include <opaque_fragment>`); };
 const vernizes = new Map(); export const verniz = c => { if (!vernizes.has(c)) { const m = new T.MeshStandardMaterial({ color: c }); m.userData.junta = mVerniz; vernizes.set(c, m); } return vernizes.get(c); };
 // brilho de borda para cera, casca de fruta e louça
-export const lustra = (m, chave, f0 = .03, f1 = .34) => { m.customProgramCacheKey = () => chave; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${REFLEXO}`).replace('#include <opaque_fragment>', `{ vec3 V=normalize(vViewPosition); outgoingLight+=reflexo(${mundo}*reflect(-V,normal))*(${f0.toFixed(3)}+${f1.toFixed(3)}*pow(1.-abs(dot(normal,V)),4.)); }\n#include <opaque_fragment>`); }; return m; };
+export const lustra = (m, chave, f0 = .03, f1 = .34) => { m.customProgramCacheKey = () => chave; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${REFLEXO}`).replace('#include <opaque_fragment>', `{ vec3 V=normalize(vViewPosition); outgoingLight+=reflexo(${mundo}*reflect(-V,normal))*(${f0.toFixed(3)}+${f1.toFixed(3)}*pow(max(0.,1.-abs(dot(normal,V))),4.)); }\n#include <opaque_fragment>`); }; return m; };
 
 // ---------- sombra de contato e poça de luz: multiplicam o que está embaixo, numa folha só ----------
 const mToque = new T.ShaderMaterial({ transparent: true, depthWrite: false, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: T.CustomBlending, blendSrc: T.DstColorFactor, blendDst: T.SrcAlphaFactor, uniforms: { uT: U.uT },

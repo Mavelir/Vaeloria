@@ -15,6 +15,7 @@ import { Bloqueio } from './bloqueio.js';
 import { criaAlteracoes } from './alteracoes.js';
 import { criaLuzinhas } from './luzinhas.js';
 import { criaCeu, SOL } from './ceu.js';
+import { JEITO } from './jeito.js';
 export function criaMundo(render) {
   const cena = new T.Scene(), oclusao = new Oclusao(render, cena), reg = criaRegioes(cena, oclusao), blocos = criaBlocos(cena, oclusao, reg.mPedra), grama = criaGrama(cena, U);
   const ceu = criaCeu(cena), sol = ceu.sol, dir = new T.Vector3(...SOL).multiplyScalar(66); sol.castShadow = true; sol.shadow.mapSize.set(1536, 1536); Object.assign(sol.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 125 }); sol.shadow.bias = -.0005; sol.shadow.normalBias = .05;
@@ -34,7 +35,7 @@ export function criaMundo(render) {
     funda: (x, z) => altura(x, z) < AGUA - .75,
     prepara(p) { blocos.anima(p, p, 999); },
     anima(dt, t, p, olho) { mundo.alteracoes?.anima(olho); coletas.anima(t, p); U.uT.value = t; U.uJog.value.copy(p); grama.anima(dt, p); U.uOlho.value.copy(olho); ceu.anima(dt, t, p, olho); oclusao.anima(olho); blocos.anima(p, olho); tapadas = reg.anima(dt, t, olho); flora.anima(olho); const q = 48 / 1536; sol.target.position.set(Math.round(p.x / q) * q, Math.round(p.y / q) * q, Math.round(p.z / q) * q); sol.position.copy(sol.target.position).add(dir);
-      gente.anima(dt, t, p, olho); luzinhas?.anima(dt, t, p, olho); vivos.anima(dt, t, p, Math.hypot(p.x - ant.x, p.z - ant.z) / Math.max(dt, .001), olho); ant.copy(p); vagas.material.opacity = .55 + Math.sin(t * 2.2) * .25; vagas.position.y = Math.sin(t * .6) * .25; },
+      gente.anima(dt, t, p, olho); luzinhas?.anima(dt, t, p, olho); vivos.anima(dt, t, p, Math.hypot(p.x - ant.x, p.z - ant.z) / Math.max(dt, .001), olho); ant.copy(p); vagas.visible = JEITO.ar.vagalumes > .5; vagas.material.opacity = .55 + Math.sin(t * 2.2) * .25; vagas.position.y = Math.sin(t * .6) * .25; },
     estat: () => ({ blocosVivos: blocos.estat.vivos, blocosTapados: blocos.estat.tapados, partesTapadas: tapadas }) };
   // o que foi aprovado no mundo editável entra aqui
   mundo.pronto = pronto.then(async () => { const A = mundo.alteracoes = criaAlteracoes(mundo); try { const r = await fetch(new URL('../arte/alteracoes.json', import.meta.url)); if (!r.ok) throw Error(r.status); for (const e of A.varias(await r.json())) console.warn('alteração', e); } catch (e) { console.warn('alterações', e); } return A; });

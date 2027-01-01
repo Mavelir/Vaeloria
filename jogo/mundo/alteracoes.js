@@ -3,6 +3,8 @@
 // Cada alteração pode ser posta, trocada ou tirada com o jogo aberto, e barra a Mavelir como qualquer outra coisa.
 import * as T from 'three';
 import { AGUA, LUGARES, CASAS, LOJAS, CASINHAS, BARRACAS, LIMPAS, LIMITE, dado, altura, noCaminho } from './terreno.js';
+import { JEITOS, poeJeito, voltaJeito } from './jeito.js';
+import { QUEM_E, CORPOS } from './gente.js';
 import { degrau, naEscada } from './morro.js';
 import { brilho, funde, alivia } from './pintura.js';
 import { feitoDe } from './superficies.js';
@@ -139,17 +141,28 @@ export function criaAlteracoes(mundo, { aoMudar } = {}) {
     for (const [m, alcance] of flora.grupos) { const s = m.boundingSphere, arv = alcance > 60; if (!inteiras.has(m) && !LIMPAS.some(l => hypot(l.x - s.center.x, l.z - s.center.z) < s.radius + l.r)) continue; const a = m.instanceMatrix, o = inteiras.get(m) || inteiras.set(m, a.array.slice()).get(m); let some = 0; a.array.set(o); for (let i = 0; i < m.count; i++) { const x = o[i * 16 + 12], z = o[i * 16 + 14]; if (LIMPAS.some(l => (l.tudo || !arv) && hypot(x - l.x, z - l.z) < l.r)) { a.array.fill(0, i * 16, i * 16 + 12); some++; } } if (!some) inteiras.delete(m); a.needsUpdate = true; }
   }
   function tons() { for (const [k, l] of Object.entries(originais)) l.forEach((v, i) => { if (v.isColor) ceu.tons[k][i].copy(v); else ceu.tons[k][i] = v; }); for (const op of ops.values()) if (op.tipo === 'ceu') for (const k of op.lugar === 'todos' ? Object.keys(originais) : [op.lugar]) if (ceu.tons[k]) for (const [n, v] of Object.entries(op.tons)) { const t = TONS[n]; if (!t || v === undefined) continue; if (t.length === 1) ceu.tons[k][t[0]].set(v); else ceu.tons[k][t[0]] = trava(v, t[1], t[2]); } }
-  function solta(op, V) { const t = desmarca(V); if (V.apagou) mostra(op, V); cena.remove(V.g); V.g.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && op.tipo === 'obra') o.geometry.dispose(); }); for (const l of V.luzes) { const i = reg.luzes.indexOf(l); if (i >= 0) reg.luzes.splice(i, 1); } for (const s of V.solidos) { const i = mundo.novos.indexOf(s); if (i >= 0) mundo.novos.splice(i, 1); } if (t) remarca(t, op.id); }
+  // ---------- moradores e o jeito das coisas vivas ----------
+  function confereVida(op) { if (op.tipo === 'jeito' && !JEITOS[op.de]) throw Error('não conheço o jeito de ' + op.de); if (op.tipo !== 'morador') return; if (op.quem ? !QUEM_E.includes(op.quem) : !CORPOS.includes(op.corpo)) throw Error('não conheço o morador ' + (op.quem || op.corpo)); if (!op.quem && !op.pontos?.length) throw Error('faltou o lugar do morador'); }
+  const jeitos = () => { voltaJeito(); for (const op of ops.values()) if (op.tipo === 'jeito') poeJeito(op.de, op.v); };
+  const tinta = h => { if (!h) return undefined; const c = new T.Color(h); return [c.r, c.g, c.b].map(v => .25 + v * 2.2); };
+  function morador(op, V) {
+    let vale = true; V.desfaz = () => { vale = false; }; mundo.gente.pronta.then(M => {
+      if (!vale || !M) return; const G = mundo.gente, p = op.pontos?.[0], sobe = p ? piso(p[0], p[1]) - altura(p[0], p[1]) : 0, lugar = p ? { x: p[0], z: p[1], giro: p[2] || 0, sobe, y: undefined } : {}, rota = op.rota?.length > 1 ? { rota: op.rota.map(q => [...q]), passo: op.passo || .8, sobe: 0 } : p || op.rota ? { rota: undefined } : {};
+      if (op.quem) { const m = G.l.find(q => q.rotulo === op.quem); if (!m) return; const era = { o: m.o, casa: m.casa, giro: m.giro, i: m.i, fora: m.fora, R: m.R }, e0 = m.p.clone(); m.o = { ...m.o, ...lugar, ...rota }; m.fora = !!op.some; if (p) { m.p.set(p[0], 0, p[1]); m.giro = m.casa = p[2] || 0; } m.i = 0; m.para = 0; m.vel = 0; m.chao(); V.desfaz = () => { vale = false; Object.assign(m, era); m.p.copy(e0); m.vel = 0; m.chao(); }; }
+      else { const m = G.nasce(op.corpo, { ...lugar, ...rota, ...(op.alto && { alto: trava(op.alto, .5, 2.2) }), ...(op.pano && { pano: tinta(op.pano) }), ...(op.pelo && { pelo: tinta(op.pelo) }), R: .28 }); m.rotulo = op.nome; V.desfaz = () => { vale = false; G.tira(m); }; }
+    });
+  }
+  function solta(op, V) { V.desfaz?.(); const t = desmarca(V); if (V.apagou) mostra(op, V); cena.remove(V.g); V.g.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh && op.tipo === 'obra') o.geometry.dispose(); }); for (const l of V.luzes) { const i = reg.luzes.indexOf(l); if (i >= 0) reg.luzes.splice(i, 1); } for (const s of V.solidos) { const i = mundo.novos.indexOf(s); if (i >= 0) mundo.novos.splice(i, 1); } if (t) remarca(t, op.id); }
 
   const A = {
     ops, alvos, get total() { return ops.size; },
     // põe (ou troca, se o id já existe). Se algo der errado, o mundo fica como estava
     poe(op, junto) {
-      const nova = op.tipo === 'ceu' ? { g: new T.Group(), duros: [], luzes: [], solidos: [], trocas: [], limpas: [], alcance: 0 } : monta(op); const velho = ops.get(op.id), W = vivos.get(op.id), mexeu = [...nova.limpas, ...W?.limpas || []]; if (op.tipo === 'mundo') { const q = alvos.get(op.alvo); if (!q || q.presa) throw Error(op.alvo + ' não pode sair do lugar'); } if (W) { solta(velho, W); vivos.delete(op.id); }
+      confereVida(op); const nova = ['ceu', 'jeito', 'morador'].includes(op.tipo) ? { g: new T.Group(), duros: [], luzes: [], solidos: [], trocas: [], limpas: [], alcance: 0 } : monta(op); const velho = ops.get(op.id), W = vivos.get(op.id), mexeu = [...nova.limpas, ...W?.limpas || []]; if (op.tipo === 'mundo') { const q = alvos.get(op.alvo); if (!q || q.presa) throw Error(op.alvo + ' não pode sair do lugar'); } if (W) { solta(velho, W); vivos.delete(op.id); }
       if (op.tipo === 'mundo') esconde(op, nova); ops.set(op.id, op); vivos.set(op.id, nova); cena.add(nova.g); nova.g.updateMatrixWorld(true); if (nova.duros.length || nova.vizinhos) { const so = nova.duros; nova.duros = [...so, ...nova.vizinhos || []]; marca(op); } const b = new T.Box3().setFromObject(nova.g); nova.c = b.isEmpty() ? null : b.getCenter(new T.Vector3()); nova.raio = b.isEmpty() ? 0 : b.getSize(new T.Vector3()).length() / 2; nova.alto = b.isEmpty() ? 0 : b.max.y; reg.luzes.push(...nova.luzes); mundo.novos.push(...nova.solidos);
-      if (op.tipo === 'ceu' || velho?.tipo === 'ceu') tons(); if (junto) junto.push(...mexeu); else if (mexeu.length) arruma(mexeu); aoMudar?.(); return nova;
+      if (op.tipo === 'morador') morador(op, nova); if (op.tipo === 'jeito') jeitos(); if (op.tipo === 'ceu' || velho?.tipo === 'ceu') tons(); if (junto) junto.push(...mexeu); else if (mexeu.length) arruma(mexeu); aoMudar?.(); return nova;
     },
-    tira(id, junto) { const op = ops.get(id), V = vivos.get(id); if (!op) return null; solta(op, V); ops.delete(id); vivos.delete(id); if (op.tipo === 'ceu') tons(); if (junto) junto.push(...V.limpas); else if (V.limpas.length) arruma(V.limpas); aoMudar?.(); return op; },
+    tira(id, junto) { const op = ops.get(id), V = vivos.get(id); if (!op) return null; solta(op, V); ops.delete(id); vivos.delete(id); if (op.tipo === 'ceu') tons(); if (op.tipo === 'jeito') jeitos(); if (junto) junto.push(...V.limpas); else if (V.limpas.length) arruma(V.limpas); aoMudar?.(); return op; },
     varias(l) { const j = [], erros = []; for (const op of l) try { this.poe(op, j); } catch (e) { erros.push(op.id + ': ' + e.message); } if (j.length) arruma(j); return erros; },
     viva: id => vivos.get(id),
     // que alteração está neste ponto?
