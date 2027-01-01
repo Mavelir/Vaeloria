@@ -44,4 +44,9 @@ export const GESTOS = {
   borboleta: { dura: 9.5, ponto: 1, f(P, I, O, t, k) { const s = S(1.6, 2.7, t) * (1 - S(7.4, 8.4, t)), v = sin(t * 1.4) * .010, sai = S(7.0, 8.6, t), chega = 1 - S(.2, 2.6, t); tronco(P, I, .03 * k, -.06 * k, 0); olha(P, I, mix(-.10, .20, chega) - sai * .20, mix(.16, -.10, chega) - sai * .30, .07 * s, k); alcanca(P, I, O, 'D', 'peito', [-.10, .12 + v, .33], [-.9, -.8, .1], s, [-.35, 0, .2]); } },
   balancaPes: { dura: 6.0, f(P, I, O, t, k) { const s = sin(t * 2.5) * k, m = S(0, .9, t) * (1 - S(5.0, 5.9, t)); for (const [L, x] of [['E', 1], ['D', -1]]) alcanca(P, I, O, L, 'quadril', [x * .035, .09 + (x > 0) * .03, -.235], [x, .1, -.7], m, [0, 0, 0]); P.p.y += Math.max(0, s) * .020; P.p.z += s * .020; a2.setFromAxisAngle(EX, -s * .03); for (const L of ['E', 'D']) { W.copy(P.q[I.quadril]); noMundo(P.q[I['coxa' + L]], W, a2); P.q[I['pe' + L]].multiply(a1.setFromAxisAngle(EX, Math.max(0, s) * .20 - Math.min(0, s) * -.10)); } olha(P, I, sin(t * .9) * .30, -.12, sin(t * 1.25) * .07, k); } },
 };
+// tirar a bússola do bolso e segurá-la diante do peito, com as duas palmas para cima
+export function comBussola(P, I, O, b) {
+  const { bolso, segura, y = 0 } = b; alcanca(P, I, O, 'D', 'quadril', [-.205, -.015, .085], [-.8, .2, -.7], bolso * (1 - segura * .2), [0, 0, .1]); if (segura < .001) return;
+  tronco(P, I, .03 * segura, 0, 0); olha(P, I, 0, .20, 0, segura); alcanca(P, I, O, 'D', 'peito', [-.075, y, .290], [-.9, -1, -.2], segura, [-1.1, -1.5, .1]); alcanca(P, I, O, 'E', 'peito', [.075, y, .290], [.9, -1, -.2], segura, [-1.1, 1.5, -.1]);
+}
 export function gesto(P, I, O, nome, t) { const G = GESTOS[nome]; G.f(P, I, O, t, S(0, .7, t) * (1 - S(G.dura - .8, G.dura - .05, t))); }

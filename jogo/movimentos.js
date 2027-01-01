@@ -1,6 +1,6 @@
 // Os movimentos do Mixamo, já convertidos para o esqueleto dela (oficina/movimentos.html), e quem decide qual toca.
 import * as T from 'three';
-import { correndo, gesto, GESTOS } from './gestos.js';
+import { correndo, comBussola, gesto, GESTOS } from './gestos.js';
 
 const trava = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, suave = t => t * t * (3 - 2 * t);
 export const PASSO = 2.1, CORRE = 4.4, DISPARA = 6.2; // metros por segundo
@@ -45,7 +45,7 @@ export class Movimentos {
       if (v > .7) { const f = this.est === 'anda' ? this.fase : this.faseDe('comeca'); let m = 9, q = 30, s = false; for (let i = 26; i <= 44; i++) for (const esp of [false, true]) { const d = Math.abs(((f - C.para[esp ? 'faseE' : 'fase'][i]) % 1 + 1.5) % 1 - .5) + (i - 26) * .002; if (d < m) { m = d; q = i; s = esp; } } this.esp = s; this.vai('para', .2, q); } else this.vai('ocioso', .35);
     }
     this.antes = this.parada;
-    { const c = this.est === 'anda' ? .22 + .5 * trava((v - PASSO) / 2, 0, 1) : .2, D = this.dedo, k = 1 - Math.exp(-dt * 6); D[0] += (c - D[0]) * k; D[1] += ((this.faz === 'borboleta' && this.tg < 8 ? .34 : c) - D[1]) * k; this.elfa.malha.userData.dedos?.(...D); }
+    { const c = this.est === 'anda' ? .22 + .5 * trava((v - PASSO) / 2, 0, 1) : .2, D = this.dedo, k = 1 - Math.exp(-dt * 6); const b = this.bussola; D[0] += ((b ? c + (.12 - c) * b.segura : c) - D[0]) * k; D[1] += ((b ? c + ((b.segura > .5 ? .12 : .75) - c) * Math.max(b.segura, b.bolso * b.fecha) : this.faz === 'borboleta' && this.tg < 8 ? .34 : c) - D[1]) * k; this.elfa.malha.userData.dedos?.(...D); }
     // --- o movimento em si ---
     const P = this.pose;
     if (this.est === 'anda') {
@@ -73,6 +73,7 @@ export class Movimentos {
     }
     if (this.est !== 'ocioso') { this.faz = ''; this.pausa = Math.max(this.pausa, 2); } this.giroAntes = e.giro; if (this.est !== 'anda') this.curva = 0;
     if (this.mistura < 1) { this.mistura = Math.min(1, this.mistura + dt / this.dura); const k = suave(this.mistura); copia(this.sol, P); copia(P, this.foto); junta(P, this.sol, k); }
+    if (this.bussola) comBussola(P, this.i, this.elfa.ossos, this.bussola);
     return P;
   }
   faseDe(n) { const c = this.j.clipes[n]; return c[n === 'para' && this.esp ? 'faseE' : 'fase'][trava(this.t | 0, 0, c.n - 1)]; }

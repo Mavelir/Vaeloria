@@ -25,8 +25,8 @@ Abra http://localhost:5179/jogo/index.html
 | Espaço | pular |
 | Mouse | girar a câmera |
 | Scroll | aproximar e afastar |
-| E | bolsa |
-| R | mapa (a roda aproxima, arrastar passeia) |
+| E | tira e guarda a bússola, o menu do jogo (mapa, inventário, caderno, magias, personagem, objetivos e configurações) |
+| R | abre o mapa direto (a roda aproxima, arrastar passeia) |
 | F | interagir |
 | Q | sentar |
 | T | tela cheia |
