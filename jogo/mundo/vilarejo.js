@@ -66,7 +66,7 @@ export function criaVilarejo(X) {
   margem.forEach((a, i) => { const s = ruido(a.L * .2, a.qi * 11 + 6), t = Math.min(3, ruido(a.L * .13 + 7, a.qi * 5) * 4 | 0); if (i % 5 === 0 && s > .42) poeMoita(a.x + a.mx * 1.35, a.z + a.mz * 1.35); if (i % 7 === 3 && s < .56) poeMoita(a.x - a.mx * 1.15, a.z - a.mz * 1.15, .8); if (r() < .62) { const o = r() < .5 ? entre(.95, 1.7) : -entre(.6, 1.6); poeFlor(t, a.x + a.mx * o + entre(-.2, .2), a.z + a.mz * o + entre(-.2, .2)); } });
   for (const c of CASAS) { const gi = Math.atan2(-c.x, -c.z), P = (x, z) => [c.x + (Math.cos(gi) * x + Math.sin(gi) * z) * c.e, c.z + (-Math.sin(gi) * x + Math.cos(gi) * z) * c.e]; for (const s of [-1, 1]) { poeMoita(...P(s * (c.forma === 'longa' ? 4.3 : 3), 3), 1.05); for (let i = 0; i < 5; i++) poeFlor(r() * 4 | 0, ...P(s * (entre(2.5, 3.5) + (c.forma === 'longa' ? .9 : 0)), entre(3.3, 5))); } }
   for (const [x, z, , R, ax = 0, az = 0] of LOJAS.concat(CASINHAS)) { const gi = Math.atan2(ax - x, az - z), P = (a, b) => [x + Math.cos(gi) * a + Math.sin(gi) * b, z - Math.sin(gi) * a + Math.cos(gi) * b]; for (const s of [-1, 1]) for (let i = 0; i < 4; i++) poeFlor(r() * 4 | 0, ...P(s * (entre(2.8, 3.6) + Math.max(0, R - 3) * 1.1), entre(1, 2.6))); }
-  X.depois.push(() => { for (const a of moitas) solido(a.x, a.z, .46 * a.e, a.y + .85 * a.e); });
+  X.depois.push(() => { for (const a of moitas) solido(a.x, a.z, .46 * a.e, a.y + 1.7); });
   planta(moita, matArvore({ lod: [0, 80], abre: 1 }, false), moitas.map(a => ({ ...a, cor: '#c3e6bd' })), true, 88, 'moitas'); semeia('ramo', moitas, 'cachos', { vento: .05, topo: 1.01 }, [bolas], 11);
   { // hera pendurada nas rochas
     for (let i = 0; i < 20; i++) for (let k = 0; k < 5; k++) r(); // mantém o sorteio do resto do vilarejo

@@ -19,11 +19,14 @@ export function criaHud({ memoria, guarda, estado, som, aoAbrir, aoFechar, vai, 
     const q = nome(s); if (q !== lugar) { lugar = q; $('ondeMini').textContent = q; $('terraMini').textContent = s.casa ? '' : nomeDe.halwen; }
   }
   // --- o mapa grande: a roda aproxima, arrastar passeia por ele ---
-  const cabe = casa => { const r = grande.getBoundingClientRect(), Q = casa ? QUADRO_CASA : halwen ? QUADRO_MUNDO : QUADRO; return casa ? Math.min(r.width / Q.w, r.height / Q.h) * .97 : Math.max(r.width / Q.w, r.height / Q.h); };
+  const cabe = casa => { const r = grande.getBoundingClientRect(), Q = casa ? QUADRO_CASA : halwen ? QUADRO_MUNDO : QUADRO; return casa ? Math.min(r.width / Q.w, r.height / Q.h) * .97 : halwen ? Math.max(r.width / Q.w, r.height / Q.h) : r.height / Q.h; };
+  // tela mais larga que a pintura: o mapa aparece inteiro, e as beiradas continuam como num espelho, sumindo na sombra
+  const lados = (w, h, e) => { if (halwen) return; const L = QUADRO.w * e, b = Math.round((w - L) / 2); if (b < 2) return; const q = Math.min(b, L / 2); for (const s of [0, 1]) { G.save(); if (s) { G.translate(w, 0); G.scale(-1, 1); } if (s) G.drawImage(grande, w - b - q, 0, q, h, 0, 0, b, h); else { G.scale(-1, 1); G.drawImage(grande, b, 0, q, h, -b, 0, b, h); G.scale(-1, 1); } const v = G.createLinearGradient(0, 0, b * 1.25, 0); v.addColorStop(0, '#04120ff2'); v.addColorStop(.7, '#04120fb0'); v.addColorStop(1, '#04120f00'); G.fillStyle = v; G.fillRect(0, 0, b * 1.25, h); G.restore(); } };
   function inteiro(tempo) {
     const s = estado(), r = grande.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2), w = Math.round(r.width * d), h = Math.round(r.height * d); if (!w) return; if (grande.width !== w || grande.height !== h) { grande.width = w; grande.height = h; }
     const H = halwen && !s.casa; vista ||= H ? { cx: 380, cz: 276, e: cabe(false) } : { cx: s.casa ? CASA[0] : QUADRO.w / 2, cz: s.casa ? CASA[1] : QUADRO.h / 2, e: cabe(s.casa) }; vista.e = Math.max(vista.e, cabe(s.casa)); limita(vista, H ? 'mundo' : s.casa, r.width, r.height);
     const o = { w, h, cx: vista.cx, cz: vista.cz, e: vista.e * d, m: d * trava(r.height / 760, .6, 1.25), nomes: true, vistos: vistos(), onde: perto(s), t: tempo / 1000, sai }; if (H) return desenhaGlobo(G, { ...o, nomes: nomeDe, aberta, eu: ['halwen', s.x, s.z, s.giro] }); const [X, Z] = s.casa ? desenhaCasa(G, o) : desenhaMundo(G, o); if (s.liven) ponto(G, X(s.liven.x), Z(s.liven.z), 6 * o.m); const k = noMapa(s); seta(G, X(k.x), Z(k.z), k.giro, o.m * 1.5, .65 + Math.sin(tempo / 420) * .35);
+    if (!s.casa) lados(w, h, o.e);
     const v = G.createRadialGradient(w / 2, h / 2, h * .42, w / 2, h / 2, w * .62); v.addColorStop(0, '#0000'); v.addColorStop(1, s.casa ? '#030806c4' : '#03080670'); G.fillStyle = v; G.fillRect(0, 0, w, h);
   }
   // --- teleporte: um clique num lugar mostra o botão. No jogo, só vale para lugares já descobertos; no mundo editável, para qualquer ponto ---

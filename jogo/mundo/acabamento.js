@@ -18,7 +18,7 @@ export const mundo = 'mat3(transpose(viewMatrix))';
 export const mVidro = new T.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: .14, transparent: true }); mVidro.userData.ordem = -2;
 mVidro.customProgramCacheKey = () => 'vidro';
 mVidro.onBeforeCompile = s => { s.uniforms.uT = U.uT;
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aG; attribute vec2 uv; varying vec4 vG; varying vec2 vR; varying vec3 vD;'.replace('attribute vec2 uv; ', '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=vec4(position-aG.xyz,aG.w); vR=uv; vD=mat3(modelMatrix)*position+modelMatrix[3].xyz-cameraPosition;');
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aG; attribute vec2 uv; varying vec4 vG; varying vec2 vR; varying vec3 vD;'.replace('attribute vec2 uv; ', '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvG=vec4(mat3(modelMatrix)*(position-aG.xyz),aG.w); vR=uv; vD=mat3(modelMatrix)*position+modelMatrix[3].xyz-cameraPosition;');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vG; varying vec2 vR; varying vec3 vD; uniform float uT; ${REFLEXO} float acaso(vec3 p){ return fract(sin(dot(p,vec3(41.3,289.1,97.7)))*45758.5); }`)
     .replace('#include <color_fragment>', 'vec3 tom=vColor; diffuseColor.rgb=vec3(.9);')
     .replace('#include <opaque_fragment>', `{ vec3 V=normalize(vViewPosition),W=normalize(vD); float nv=max(dot(normal,V),0.),R=max(vR.x,.004); mat3 iv=${mundo};
@@ -35,12 +35,14 @@ mVidro.onBeforeCompile = s => { s.uniforms.uT = U.uT;
       vec3 q=vG.xyz+dentro*R*.55; q.y-=uT*.0035; vec3 cel=floor(q/.0105),o=fract(q/.0105)-.5; float ac=acaso(cel+floor(R*900.)); vec3 ds=o-(vec3(acaso(cel+3.),acaso(cel+7.),acaso(cel+11.))-.5)*.5; float rb=.09+ac*.7*.16,bo=step(.80,ac)*(smoothstep(rb,rb*.75,length(ds.xy))-.72*smoothstep(rb*.72,rb*.4,length(ds.xy)));
       x+=c*bo*.9*nv; x+=mix(tom,vec3(.9),.35)*exp(-abs(dy)/.0011)*.30;
       vec3 vazio=mix(vec3(.050,.060,.055),tom,.10)*(luz+.55)+tom*.05; float a=mix(.24+.55*raso*raso,.965,liq); x=mix(vazio,x,liq);
+      // olhando de cima, através do vidro vazio aparece o tampo do líquido, com a beirada clara e o reflexo
+      if(vG.w>0.&&dy>0.&&W.y<-.01){ vec2 h=vG.xz+W.xz*(vG.y-vG.w)/-W.y; float e=length(h)/max(vR.y,.004),k=smoothstep(1.02,.97,e)*(1.-liq); vec3 cs=pow(tom,vec3(.74)),t=cs*(luz*(.86+.20*e)+.10)+mix(tom,vec3(.9),.30)*smoothstep(.80,.97,e)*.16*(luz+.5)+reflexo(vec3(W.x,-W.y,W.z))*(.045+.55*pow(1.+W.y,4.)); x=mix(x,t,k); a=mix(a,.97,k); }
       // parede grossa: risco escuro logo antes da borda clara
       x*=mix(.50,1.,smoothstep(.04,.30,nv)); a=max(a,smoothstep(.42,.12,nv)*.72);
       vec3 br=reflexo(rf)*(.045+.80*pow(raso,3.6))+reflectedLight.directSpecular; x+=br; a=clamp(a+dot(br,vec3(.4)),0.,1.);
       outgoingLight=x; diffuseColor.a=a; }\n#include <opaque_fragment>`); };
 // g: forma; nivel: altura do líquido (−1 = só vidro). Guarda em cada ponto o eixo do frasco, o nível e o raio
-const envidra = (g, cor, nivel) => { const p = g.attributes.position, n = p.count, C = new Float32Array(n * 3), G = new Float32Array(n * 4), u = g.attributes.uv, k = new T.Color(cor); for (let i = 0; i < n; i++) { C.set([k.r, k.g, k.b], i * 3); G[i * 4 + 3] = nivel; u.setXY(i, hypot(p.getX(i), p.getZ(i)), 1); } g.setAttribute('color', new T.BufferAttribute(C, 3)); g.setAttribute('aG', new T.BufferAttribute(G, 4)); return g; };
+const envidra = (g, cor, nivel, boca = 1) => { const p = g.attributes.position, n = p.count, C = new Float32Array(n * 3), G = new Float32Array(n * 4), u = g.attributes.uv, k = new T.Color(cor); for (let i = 0; i < n; i++) { C.set([k.r, k.g, k.b], i * 3); G[i * 4 + 3] = nivel; u.setXY(i, hypot(p.getX(i), p.getZ(i)), boca); } g.setAttribute('color', new T.BufferAttribute(C, 3)); g.setAttribute('aG', new T.BufferAttribute(G, 4)); return g; };
 
 // ---------- madeira pintada: o veio aparece na tinta, a quina descasca e o verniz reflete ----------
 const veio = sup("viga"); export const mVerniz = new T.MeshStandardMaterial({ map: veio.map, normalMap: veio.normalMap, vertexColors: true, roughness: .5 }); mVerniz.normalScale.set(.45, .45);
@@ -81,24 +83,24 @@ export function criaAcabamento({ sim, grupo, r, F, cor, M }) {
 
   // ---------- frascos: doze perfis, com rolha, lacre, pano ou bola de vidro, e rótulo gasto ----------
   const PERFIL = {
-    balao: { p: [[.004, 0], [.040, .002], [.066, .022], [.076, .052], [.066, .084], [.038, .106], [.021, .122], [.019, .165], [.026, .172], [.025, .180], [.017, .180]], n: .078 },
-    botica: { p: [[.004, 0], [.044, .002], [.050, .010], [.050, .100], [.046, .118], [.026, .134], [.024, .152], [.032, .158], [.031, .168], [.022, .168]], n: .092, r: [.0508, .024, .088] },
-    cone: { p: [[.004, 0], [.066, .002], [.073, .010], [.060, .044], [.034, .108], [.021, .134], [.020, .164], [.029, .172], [.027, .178], [.018, .178]], n: .062 },
-    cabaca: { p: [[.004, 0], [.044, .002], [.062, .022], [.064, .042], [.048, .070], [.030, .084], [.034, .098], [.040, .112], [.032, .130], [.019, .144], [.018, .176], [.025, .182], [.017, .186]], n: .104 },
-    fina: { p: [[.004, 0], [.026, .002], [.030, .010], [.030, .130], [.026, .152], [.013, .176], [.012, .225], [.019, .231], [.018, .239], [.011, .239]], n: .118, r: [.0308, .040, .110] },
-    quadrada: { p: [[.004, 0], [.046, .002], [.052, .010], [.052, .100], [.047, .114], [.024, .124], [.019, .146], [.027, .152], [.026, .162], [.017, .162]], n: .070, lados: 4 },
-    facetada: { p: [[.004, 0], [.040, .002], [.058, .016], [.062, .052], [.050, .082], [.024, .100], [.021, .128], [.030, .136], [.028, .144], [.018, .144]], n: .060, lados: 7 },
-    torta: { p: [[.004, 0], [.042, .002], [.064, .024], [.066, .050], [.046, .088], [.024, .120], [.017, .160], [.016, .196], [.022, .203], [.014, .206]], n: .072, torto: 1 },
-    larga: { p: [[.004, 0], [.056, .002], [.066, .012], [.068, .060], [.060, .080], [.050, .088], [.054, .096], [.053, .104], [.044, .104]], n: .058, r: [.0692, .016, .056], tampa: 'pano' },
-    ampola: { p: [[.003, 0], [.020, .003], [.032, .020], [.034, .034], [.024, .056], [.011, .078], [.009, .104], [.014, .109], [.009, .112]], n: .050 },
-    moringa: { p: [[.004, 0], [.048, .002], [.074, .022], [.078, .050], [.062, .084], [.030, .110], [.020, .128], [.019, .156], [.027, .163], [.017, .168]], n: .066, alca: 1 },
-    tubo: { p: [[.003, 0], [.010, .003], [.0135, .012], [.0135, .120], [.018, .124], [.012, .126]], n: .074 },
+    balao: { p: [[.004, 0], [.040, .002], [.066, .022], [.076, .052], [.066, .084], [.038, .106], [.021, .122], [.019, .165], [.026, .172], [.025, .180], [.017, .180]], n: .104 },
+    botica: { p: [[.004, 0], [.044, .002], [.050, .010], [.050, .100], [.046, .118], [.026, .134], [.024, .152], [.032, .158], [.031, .168], [.022, .168]], n: .117, r: [.0508, .024, .088] },
+    cone: { p: [[.004, 0], [.066, .002], [.073, .010], [.060, .044], [.034, .108], [.021, .134], [.020, .164], [.029, .172], [.027, .178], [.018, .178]], n: .108 },
+    cabaca: { p: [[.004, 0], [.044, .002], [.062, .022], [.064, .042], [.048, .070], [.030, .084], [.034, .098], [.040, .112], [.032, .130], [.019, .144], [.018, .176], [.025, .182], [.017, .186]], n: .121 },
+    fina: { p: [[.004, 0], [.026, .002], [.030, .010], [.030, .130], [.026, .152], [.013, .176], [.012, .225], [.019, .231], [.018, .239], [.011, .239]], n: .152, r: [.0308, .040, .110] },
+    quadrada: { p: [[.004, 0], [.046, .002], [.052, .010], [.052, .100], [.047, .114], [.024, .124], [.019, .146], [.027, .152], [.026, .162], [.017, .162]], n: .108, lados: 4 },
+    facetada: { p: [[.004, 0], [.040, .002], [.058, .016], [.062, .052], [.050, .082], [.024, .100], [.021, .128], [.030, .136], [.028, .144], [.018, .144]], n: .088, lados: 7 },
+    torta: { p: [[.004, 0], [.042, .002], [.064, .024], [.066, .050], [.046, .088], [.024, .120], [.017, .160], [.016, .196], [.022, .203], [.014, .206]], n: .104, torto: 1 },
+    larga: { p: [[.004, 0], [.056, .002], [.066, .012], [.068, .060], [.060, .080], [.050, .088], [.054, .096], [.053, .104], [.044, .104]], n: .084, r: [.0692, .016, .056], tampa: 'pano' },
+    ampola: { p: [[.003, 0], [.020, .003], [.032, .020], [.034, .034], [.024, .056], [.011, .078], [.009, .104], [.014, .109], [.009, .112]], n: .064 },
+    moringa: { p: [[.004, 0], [.048, .002], [.074, .022], [.078, .050], [.062, .084], [.030, .110], [.020, .128], [.019, .156], [.027, .163], [.017, .168]], n: .096, alca: 1 },
+    tubo: { p: [[.003, 0], [.010, .003], [.0135, .012], [.0135, .120], [.018, .124], [.012, .126]], n: .104 },
   };
   const TIPO = Object.keys(PERFIL), JOIA = { ambar: '#c8741c', esmeralda: '#2c8a50', safira: '#2f66a6', violeta: '#74449a', rubi: '#a23434', leite: '#b9b394' }, feitas = new Map();
   const formaDe = (t, c, fina) => { const k = t + c + fina; if (feitas.has(k)) return feitas.get(k); const D = PERFIL[t], ns = D.lados ? D.lados * (fina ? 4 : 2) : t === 'tubo' || t === 'ampola' ? 9 : fina ? 18 : 11, pts = new T.SplineCurve(V2(D.p)).getPoints(round(D.p.length * (fina ? 1.9 : 1.15))).map(q => new T.Vector2(max(.002, q.x), max(0, q.y))), g = new T.LatheGeometry(pts, ns), p = g.attributes.position;
     if (D.lados) { for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), y = p.getY(i), a = Math.atan2(x, z) + PI / D.lados, w = TAU / D.lados, b = ((a % w) + w) % w - w / 2, f = 1 + (min(D.lados < 5 ? 1.02 : 1.10, cos(w / 2) / cos(b) * 1.14) - 1) * T.MathUtils.smoothstep(hypot(x, z), .026, .044); p.setXYZ(i, x * f, y, z * f); } g.computeVertexNormals(); }
     g.rotateY(PI); if (D.torto) for (let i = 0; i < p.count; i++) { const y = p.getY(i), d = max(0, y - .07); p.setX(i, p.getX(i) + d * d * 3.2 - d * d * d * 9); }
-    const l = [envidra(g, JOIA[c] || c, D.n)]; if (D.alca) l.push(envidra(galho([[.026, .146, 0], [.070, .150, 0], [.092, .112, 0], [.074, .070, 0]], .0062, .0050, 6, fina ? 10 : 6), JOIA[c] || c, -1)); if (D.alca) { const u = l[1].attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, .006, 1); } const G = l.length > 1 ? mergeGeometries(l) : l[0]; feitas.set(k, G); return G; };
+    /* largura do frasco na altura do líquido */ const j = D.p.findIndex(q => q[1] > D.n), [A, B] = [D.p[j - 1], D.p[j]], boca = (A[0] + (B[0] - A[0]) * (D.n - A[1]) / (B[1] - A[1])) * (D.lados ? 1.06 : 1); const l = [envidra(g, JOIA[c] || c, D.n, boca)]; if (D.alca) l.push(envidra(galho([[.026, .146, 0], [.070, .150, 0], [.092, .112, 0], [.074, .070, 0]], .0062, .0050, 6, fina ? 10 : 6), JOIA[c] || c, -1)); if (D.alca) { const u = l[1].attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, .006, 1); } const G = l.length > 1 ? mergeGeometries(l) : l[0]; feitas.set(k, G); return G; };
   // folha de rótulos: pergaminho manchado, beira rasgada e um desenho por quadro
   let mRot; const rotulos = () => mRot ||= (() => { const R = dado(77), m = new T.MeshStandardMaterial({ side: DS, roughness: 1, alphaTest: .5, map: tela(512, (c, w, h) => { for (let i = 0; i < 8; i++) { const x = i % 4 * 128, y = (i >> 2) * 128; c.save(); c.translate(x, y); c.beginPath(); for (let k = 0; k <= 40; k++) { const q = k / 40 * 4, s = q | 0, f = q - s, e = 7 + R() * 5 + (R() > .9 ? 8 : 0), a = 8 + f * 112, [X, Y] = [[a, e], [128 - e, a], [128 - a, 128 - e], [e, 128 - a]][s % 4]; k ? c.lineTo(X, Y) : c.moveTo(X, Y); } c.closePath(); c.clip(); c.fillStyle = ['#cdb98a', '#c2ab7a', '#d2c29a', '#b89f70'][i % 4]; c.fillRect(0, 0, 128, 128); for (let k = 0; k < 60; k++) { c.fillStyle = `rgba(${R() > .5 ? '90,55,25' : '240,225,185'},${.04 + R() * .10})`; c.beginPath(); c.arc(R() * 128, R() * 128, 4 + R() * 22, 0, TAU); c.fill(); } c.strokeStyle = 'rgba(70,40,18,.55)'; c.lineWidth = 2; c.strokeRect(17, 17, 94, 94);
     c.strokeStyle = c.fillStyle = 'rgba(58,32,16,.88)'; c.lineWidth = 4; c.lineCap = 'round'; c.translate(64, 50); const L = (...p) => { c.beginPath(); p.forEach((q, j) => j ? c.lineTo(...q) : c.moveTo(...q)); c.stroke(); }, O = (X, Y, q, a = 0, b = TAU) => { c.beginPath(); c.arc(X, Y, q, a, b); };

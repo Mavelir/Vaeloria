@@ -11,7 +11,7 @@ export function planta(i, j) {
   const r = dado(i * 7349 + j * 9151 + 77), x0 = i * LB, z0 = j * LB, ts = [r() * 3 | 0, r() * 3 | 0], la = [[], [], []], lb = [], solidos = [], troncos = [];
   for (let a = 0; a < 6; a++) for (let c = 0; c < 6; c++) { const x = x0 + (a + r()) * LB / 6, z = z0 + (c + r()) * LB / 6, d = Math.hypot(x, z), s = r(), mata = .1 + mataEm(x, z) * .62 + S(185, 200, d) * .3, y = altura(x, z), t = r(), e = .85 + r() * .8, gi = r() * 6.28; if (d > 236 || !livre(x, z) || noCaminho(x, z) < 2.9 || y < .1) continue;
     if (s < mata) { const tipo = ts[t > .7 ? 1 : 0], v = { x, y: y - .1, z, e, gi, tipo, cor: (t > .955 ? cor.set('#ffc25a') : cor.setHSL(.2 + r() * .07, .35, .74 + r() * .2)).clone() }; la[tipo].push(v); troncos.push(v); solidos.push({ x, z, r: PE[tipo][1] * 2.3 * e, rc: .42 * e, top: 99, base: -9 }); /* o pé do tronco é mais largo que o tronco; a câmera só respeita o tronco */ }
-    else if (s < mata + .2) { const b = { x, y, z, e: .6 + r() * .6, gi, cor: cor.setHSL(.23 + r() * .08, .4, .72).clone() }; lb.push(b); solidos.push({ x, z, r: .52 * b.e, top: y + .8 * b.e, base: -9 }); } }
+    else if (s < mata + .2) { const b = { x, y, z, e: .6 + r() * .6, gi, cor: cor.setHSL(.23 + r() * .08, .4, .72).clone() }; lb.push(b); solidos.push({ x, z, r: .52 * b.e, top: y + 1.7, base: -9 }); } }
   if (LIMPAS.length) { const fica = a => !limpo(a.x, a.z, true); return { r, la: la.map(l => l.filter(fica)), lb: lb.filter(fica), solidos: solidos.filter(fica), troncos: troncos.filter(fica) }; }
   return { r, la, lb, solidos, troncos };
 }

@@ -10,9 +10,11 @@ export function matPano(o = {}, F = 760) {
   const m = new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .95, ...o }); m.customProgramCacheKey = () => 'pano' + F;
   m.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPt, vNt;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vPt = (modelMatrix * vec4(position, 1.)).xyz; vNt = mat3(modelMatrix) * normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPt, vNt;' + GLSL_TRAMA).replace('#include <color_fragment>', `#include <color_fragment>
-      { vec2 q = planoDe(vPt, vNt), t = trama(q, ${F}.); diffuseColor.rgb *= (.80 + .34 * t.x) * (.80 + .34 * t.y); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.80, .74, .62), smoothstep(.62, .9, tn(q * 1.1 + 7.)) * .5); }`)
-      .replace('#include <opaque_fragment>', `{ float atras = pow(max(0., 1. - abs(dot(normal, normalize(vViewPosition)))), 2.); outgoingLight += diffuseColor.rgb * atras * .10; }\n#include <opaque_fragment>`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPt, vNt; float altoP;' + GLSL_TRAMA).replace('#include <color_fragment>', `#include <color_fragment>
+      altoP = 0.; { vec2 q = planoDe(vPt, vNt), t = trama(q, ${F}.); { /* fios mais grossos e mais claros, nos dois sentidos; rugas macias do pano usado */ float w = max(length(dFdx(q)), length(dFdy(q))), k1 = 1. - smoothstep(.3, 1.1, w * 420.), k2 = 1. - smoothstep(.3, 1.1, w * 130.), k3 = 1. - smoothstep(.3, 1.2, w * 40.); float a = mix(.5, tn(q * vec2(430., 15.)), k1), b = mix(.5, tn(q * vec2(15., 430.) + 9.), k1), c = mix(.5, tn(q * vec2(132., 5.) + 3.), k2), d = mix(.5, tn(q * vec2(5., 132.) + 17.), k2), nos = smoothstep(.78, .92, tn(q * vec2(150., 34.) + 41.)) * k2; float ru = tn(q * 21.) * .6 + tn(q * vec2(52., 38.) + 5.) * .4; diffuseColor.rgb *= 1. + (a + b - 1.) * .30 + (c + d - 1.) * .17 + nos * .16; diffuseColor.rgb *= .90 + .20 * ru; altoP = (a + b) * .00030 + (c + d) * .00034 + t.x * .00022 + nos * .0004 + ru * .0042 * k3; } diffuseColor.rgb *= (.80 + .34 * t.x) * (.80 + .34 * t.y); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.80, .74, .62), smoothstep(.62, .9, tn(q * 1.1 + 7.)) * .5); }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1); vec3 gr = sign(dt) * (dFdx(altoP) * r1 + dFdy(altoP) * r2); normal = normalize(abs(dt) * normal - gr + normal * 1e-9); }`)
+      .replace('#include <opaque_fragment>', `{ float atras = pow(max(0., 1. - abs(dot(normal, normalize(vViewPosition)))), 2.); outgoingLight += diffuseColor.rgb * atras * .22; }\n#include <opaque_fragment>`);
   };
   return m;
 }

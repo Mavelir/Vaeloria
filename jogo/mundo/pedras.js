@@ -2,7 +2,7 @@
 // Musgo nasce onde a chuva para; perto do laguinho, do riacho e das quedas a pedra fica escura e molhada.
 import * as T from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { S, dado, ruido } from './terreno.js';
+import { S, dado, ruido, AGUA } from './terreno.js';
 import { texRelva } from './grama.js';
 import { nuvem } from './superficies.js';
 import { LAGUINHO, RIACHO } from './morro.js';
@@ -33,9 +33,10 @@ const AGUA_PERTO = `
 
 let relva; const prontas = {};
 // musgo: quanto a pedra é tomada por ele; escala: vezes que o desenho repete por metro; nivel: altura da água em volta
+// solta: pedra do mato, sem relva pintada nem beira d'água do vilarejo; lod: [de, até] em metros, trocando pontilhado
 // piso: pedra de pisar; o uv de cada ponto diz quanto musgo (x) e quanto desgaste de quina (y) há ali
-export function matRocha({ musgo = .7, escala = .42, nivel, piso } = {}) {
-  const k = [musgo, escala, nivel, piso].join('|'); if (prontas[k]) return prontas[k]; const m = prontas[k] = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
+export function matRocha({ musgo = .7, escala = .42, nivel, piso, solta, lod } = {}) {
+  const k = [musgo, escala, nivel, piso, solta, lod].join('|'); if (prontas[k]) return prontas[k]; const m = prontas[k] = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1 });
   m.customProgramCacheKey = () => 'rocha' + k; m.onBeforeCompile = s => { s.uniforms.uRocha = { value: texRocha() }; s.uniforms.uRelva = { value: relva ||= texRelva() };
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vP3, vN3;${piso ? ' varying vec2 vPiso;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>
       { vec4 w = vec4( position, 1. ); vec3 n = objectNormal;${piso ? ' vPiso = uv;' : ''}
@@ -43,20 +44,26 @@ export function matRocha({ musgo = .7, escala = .42, nivel, piso } = {}) {
         w = instanceMatrix * w; n = mat3( instanceMatrix ) * n;
       #endif
       vP3 = ( modelMatrix * w ).xyz; vN3 = mat3( modelMatrix ) * n; }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP3, vN3;${piso ? ' varying vec2 vPiso;' : ''} vec3 inclina; float umido; uniform sampler2D uRelva;${GLSL_ROCHA}${AGUA_PERTO}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vP3, vN3;${piso ? ' varying vec2 vPiso;' : ''} vec3 inclina; float umido;${solta ? ' float altoS;' : ''} uniform sampler2D uRelva;${GLSL_ROCHA}${AGUA_PERTO}${solta ? ' float hP( vec3 p ) { p = fract( p * .1031 ); p += dot( p, p.zyx + 31.32 ); return fract( ( p.x + p.y ) * p.z ); } float nP( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( mix( hP( i ), hP( i + vec3( 1, 0, 0 ) ), f.x ), mix( hP( i + vec3( 0, 1, 0 ) ), hP( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( hP( i + vec3( 0, 0, 1 ) ), hP( i + vec3( 1, 0, 1 ) ), f.x ), mix( hP( i + vec3( 0, 1, 1 ) ), hP( i + 1. ), f.x ), f.y ), f.z ); }' : ''}`)
       .replace('#include <color_fragment>', `{ vec3 N = normalize( vN3 ), w = lados( N ), dx = dFdx( vP3 ), dy = dFdy( vP3 ), g2; vec2 r = rocha3( vP3, dx, dy, w, ${n2(escala)}, inclina ); inclina *= 1.25; float perto = smoothstep( 11., 3., distance( vP3, cameraPosition ) ), fino = r.x;
         if ( perto > 0. ) { vec2 q = rocha3( vP3.zxy + 3.7, dx.zxy, dy.zxy, w.zxy, ${n2(escala * 4.6)}, g2 ); inclina += g2.yzx * 1.05 * perto; fino = mix( r.x, r.x * .55 + q.x * .45, perto ); }
-        vec3 c = vColor; float relva = smoothstep( .0, .03, c.g - c.r ), lim;
+        vec3 c = vColor; float relva = ${solta ? '0.' : 'smoothstep( .0, .03, c.g - c.r )'}, lim;
         vec3 pd = c * mix( .42, 1.30, smoothstep( .22, .78, fino ) ) * mix( vec3( .84, .92, 1.04 ), vec3( 1.10, 1., .86 ), r.y ); pd = mix( pd, vec3( .34, .35, .27 ) * ( .6 + fino * .8 ), smoothstep( .80, .95, r.y ) * smoothstep( .45, .6, fino ) * .45 ); // líquen claro
         ${piso ? 'pd = mix( vec3( dot( pd, vec3( .3333 ) ) ) * vec3( 1.04, 1., .92 ), pd, .55 ); pd *= mix( 1., .62 + fino * .75, vPiso.x ); pd = mix( pd, pd * 1.32 + .018, vPiso.y * smoothstep( .30, .62, fino ) ); inclina *= mix( .95, .55, smoothstep( .8, 1., N.y ) * ( 1. - vPiso.x ) );' : ''}
         lim = ${piso ? 'smoothstep( .52, .86, vPiso.x + ( r.y - .5 ) * .85 + ( .5 - fino ) * .75 )' : 'smoothstep( .38, .82, N.y + ( r.y - .5 ) * .9 + ( .5 - r.x ) * .7 + inclina.y * .35 )'} * ${n2(musgo)}; pd = mix( pd, mix( vec3( .030, .045, .012 ), vec3( .135, .165, .050 ), smoothstep( .3, .75, fino ) ), lim );
-        umido = ${nivel === undefined ? 'molhado( vP3, r )' : `smoothstep( .17, .04, vP3.y - ${n2(nivel)} - ( r.x - .5 ) * .16 )`} * ( 1. - relva ); pd = mix( pd, pd * mix( vec3( .36, .40, .36 ), vec3( .50, .54, .44 ), fino ), umido );
+        umido = ${solta ? 'smoothstep( .10, -.10, vP3.y - ' + n2(AGUA) + ' - ( r.x - .5 ) * .16 )' : nivel === undefined ? 'molhado( vP3, r )' : `smoothstep( .17, .04, vP3.y - ${n2(nivel)} - ( r.x - .5 ) * .16 )`} * ( 1. - relva ); pd = mix( pd, pd * mix( vec3( .36, .40, .36 ), vec3( .50, .54, .44 ), fino ), umido );
         vec3 rv = c; if ( relva > 0. ) { float re = ( texture2D( uRelva, vP3.xz * .8 ).r * .72 + texture2D( uRelva, mat2( .8, .6, -.6, .8 ) * vP3.xz * .47 ).r * .28 ) / ${(relva.userData.media).toFixed(3)}; rv *= mix( vec3( .42, .50, .42 ), vec3( 1.58, 1.50, 1.42 ), clamp( ( re - 1. ) * .85 + .5, 0., 1. ) ) * ( .48 + r.y * .20 ); } // a mesma relva pintada do chão
-        diffuseColor.rgb *= mix( pd, rv, relva ); inclina *= ( 1. - relva * .5 ) * ( 1. - lim * .45 ); }`)
+        diffuseColor.rgb *= mix( pd, rv, relva ); inclina *= ( 1. - relva * .5 ) * ( 1. - lim * .45 ); ${solta ? `{ /* fendas que atravessam a pedra inteira e grão que aparece de perto */ float wp = length( fwidth( vP3 ) ), t1 = nP( vP3 * 17. ), tf = t1 * .40 + .60 * mix( .5, nP( vP3 * 46. ) * .6 + .4 * mix( .5, nP( vP3 * 125. ), 1. - smoothstep( .3, 1., wp * 125. ) ), 1. - smoothstep( .35, 1.1, wp * 46. ) ), ml = smoothstep( .40, .62, lim * .92 + ( tf - .5 ) * .85 ); diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( .030, .044, .012 ), vec3( .205, .235, .070 ), smoothstep( .30, .70, tf * .85 + r.x * .15 ) ) * mix( .8, 1.15, r.y ), ml * .80 ); lim = max( lim, ml ); // tufinhos de musgo, com a beirada picotada
+          { float gs = mix( .5, nP( vP3 * vec3( 52., 44., 52. ) + 11. ) * .6 + .4 * mix( .5, nP( vP3 * 118. + 5. ), 1. - smoothstep( .3, 1., wp * 118. ) ), 1. - smoothstep( .35, 1.1, wp * 52. ) ); vec3 md = c * mix( vec3( .90, .95, 1.02 ), vec3( 1.06, 1., .90 ), r.y ); diffuseColor.rgb = mix( diffuseColor.rgb, mix( diffuseColor.rgb, md * .92, .42 ) * ( .66 + .68 * smoothstep( .22, .78, gs ) ), 1. - ml ); altoS = gs * .0050 * ( 1. - ml ); } // grão de pedra quebrada, nítido de perto
+          vec3 f = vP3 * vec3( 1.1, 2.7, 1.1 ) + ( nP( vP3 * 2.1 ) - .5 ) * .9; float a = nP( f ) * .75 + nP( f * 3.1 + 7. ) * .25, e = abs( a - .5 ), lf = fwidth( a ), onde = smoothstep( .46, .62, nP( vP3 * 1.3 + 20. ) ); float fenda = ( 1. - smoothstep( .004, .014 + lf, e ) ) * onde, luz = ( 1. - smoothstep( .014, .040 + lf, e ) ) * onde; diffuseColor.rgb *= 1. + luz * .16; diffuseColor.rgb *= 1. - fenda * .58 * ( 1. - lim * .7 ); vec3 g = vP3 * 190.; float gr = nP( g ) * ( 1. - smoothstep( .3, 1., length( fwidth( g ) ) ) ); diffuseColor.rgb *= 1. + ( gr - .5 ) * .30 * ( 1. - lim ) * step( 1e-4, gr ); float li = smoothstep( .58, .66, nP( vP3 * 6.5 + 40. ) * .72 + nP( vP3 * 31. ) * .28 ) * smoothstep( -.2, .5, N.y ) * ( 1. - lim ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .36, .37, .28 ) * ( .55 + fino * .8 ), li * .55 ); altoS += ml * ( .6 + tf ) * .012 - fenda * .010 + ( gr - .5 ) * .0012; }` : ''} }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix( .96, .52, umido );')
-      .replace('#include <normal_fragment_maps>', 'normal = normalize( normal + ( viewMatrix * vec4( inclina, 0. ) ).xyz );'); };
+      .replace('#include <normal_fragment_maps>', 'normal = normalize( normal + ( viewMatrix * vec4( inclina, 0. ) ).xyz );' + (solta ? ' { vec3 sx = dFdx( - vViewPosition ), sy = dFdy( - vViewPosition ), r1 = cross( sy, normal ), r2 = cross( normal, sx ); float dt = dot( sx, r1 ); vec3 gr = sign( dt ) * ( dFdx( altoS ) * r1 + dFdy( altoS ) * r2 ); normal = normalize( abs( dt ) * normal - gr + normal * 1e-9 ); }' : ''));
+    if (lod) s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', `{ float d = distance( vP3.xz, cameraPosition.xz ), r = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ); ${lod[1] ? `if ( r < smoothstep( ${(lod[1] - 4).toFixed(1)}, ${(lod[1] + 4).toFixed(1)}, d ) ) discard;` : ''} ${lod[0] ? `if ( r >= smoothstep( ${(lod[0] - 4).toFixed(1)}, ${(lod[0] + 4).toFixed(1)}, d ) ) discard;` : ''} }`); };
   return m;
 }
+
+// a pedra do mato com o musgo que o molde pede
+export const pedraSolta = (g, lod) => matRocha({ solta: 1, escala: .62, musgo: [0, .35, .6, .85, 1][[.1, .4, .65, .95, 9].findIndex(v => (g?.userData.musgo || 0) <= v)], lod });
 
 // Um degrau: duas ou três pedras lado a lado, de quinas roídas e meio afundadas onde mais se pisa. A face de cima fica em y = 0 e a frente em -z.
 const TONS_PISO = [[.262, .248, .214], [.300, .278, .232], [.232, .226, .208], [.285, .258, .206]];

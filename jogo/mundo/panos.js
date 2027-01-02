@@ -1,0 +1,34 @@
+// Formas de pano e de fio: rolo com a espiral na ponta, pano dobrado em camadas, novelo enrolado, meada de fios e carretel.
+// Todas saem com a cor nos pontos, para vestirem o mesmo tecido (mPano).
+import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+const { sin, cos, PI, max, min, abs, hypot } = Math, TAU = PI * 2, K = new T.Color();
+export const tinge = (g, c, f) => { const p = g.attributes.position, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { K.set(c).multiplyScalar(f ? f(p.getX(i), p.getY(i), p.getZ(i), i) : 1); a.set([K.r, K.g, K.b], i * 3); } g.setAttribute('color', new T.BufferAttribute(a, 3)); if (!g.attributes.uv) g.setAttribute('uv', new T.BufferAttribute(new Float32Array(p.count * 2), 2)); return g; };
+const grade = (na, nb, f) => { const p = [], id = []; for (let j = 0; j <= nb; j++) for (let i = 0; i <= na; i++) { p.push(...f(i / na, j / nb)); if (i < na && j < nb) { const k = j * (na + 1) + i; id.push(k, k + 1, k + na + 1, k + 1, k + na + 2, k + na + 1); } } const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(id); g.computeVertexNormals(); return g; };
+const fecha = g => { const n = g.attributes.normal, p = g.attributes.position, m = new Map(); for (let i = 0; i < p.count; i++) { const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => v.toFixed(5)).join(), e = m.get(k); e ? e.push(i) : m.set(k, [i]); } for (const l of m.values()) if (l.length > 1) { let x = 0, y = 0, z = 0; for (const i of l) { x += n.getX(i); y += n.getY(i); z += n.getZ(i); } const d = hypot(x, y, z) || 1; for (const i of l) n.setXYZ(i, x / d, y / d, z / d); } return g; };
+
+// rolo deitado em x: a folha de fora é frouxa e termina numa beirada solta; nas pontas vê-se a espiral
+export function rolo(L, R, c, sem = 0) {
+  const a0 = sem * 2.1 + .6, fora = fecha(grade(30, 7, (u, v) => { const a = a0 + u * TAU, x = (v - .5) * L, r = R * (1 + .020 * sin(x * 26 + sem * 3 + a) * sin(a * 2 + sem) + .012 * sin(a * 7 + x * 9)) - (abs(v - .5) > .49 ? R * .03 : 0); return [x, sin(a) * r, cos(a) * r]; })), l = [tinge(fora, c, (x, y, z) => .90 + .10 * sin(Math.atan2(y, z) * 3 + sem))];
+  l.push(tinge(grade(7, 8, (u, v) => { const a = a0 - .02 + u * .85, x = (v - .5) * L * .995, k = R * (1.035 + .050 * max(0, 1 - u * 5) + .012 * sin(x * 40 + sem) * (1 - u)) - R * .05 * max(0, u - .8) * 5; return [x, sin(a) * k, cos(a) * k]; }), c, () => 1.04));
+  const V = 6.2, N = 84, seg = 3, e = R / V * .36; for (const s of [-1, 1]) l.push(tinge(grade(N, seg, (u, v) => { const t = u * V * TAU, r = .020 + (R * .965 - .020) * u ** .92 * (1 + .012 * sin(t * 3)), b = (v - .5) * PI, q = r + sin(b) * e; return [s * (L / 2 - .004 + cos(b) * .009 + .004 * sin(t * .7 + sem)), sin(a0 + t) * q, s * -cos(a0 + t) * q * -s]; }), c, (x, y, z) => .58 + .46 * min(1, max(0, (abs(x) - L / 2 + .004) / .009)))); // fundo entre as voltas fica na sombra
+  for (const s of [-1, 1]) l.push(tinge(new T.CircleGeometry(R * .97, 20).rotateY(s * PI / 2).translate(s * (L / 2 - .006), 0, 0), c, () => .34)); return mergeGeometries(l.map(g => { const q = g.toNonIndexed(); return q; }));
+}
+// pano dobrado: cada camada é uma folha cheia, com a dobra redonda de um lado e as beiradas do outro
+export function dobra(w, a, d, c, sem = 0) {
+  const l = [], n = a > .04 ? 4 : 3, t = a / n; for (let k = 0; k < n; k++) { const y0 = k * t + t / 2, W = w / 2 - (k % 2 ? .006 : 0), M = 20, Z = 7, corte = []; for (let i = 0; i <= M; i++) { const q = i / M * TAU, x = cos(q), y = sin(q), e = Math.sign(x) * abs(x) ** .22, f = Math.sign(y) * abs(y) ** .62; corte.push([e * W - (x > .3 ? .004 * ((k * 7 + sem * 3) % 3) : 0), f * t * .50]); }
+    const ond = (x, z) => .0016 * sin(x * 31 + sem * 5 + k) * sin(z * 27 + k * 2 + sem), f = (u, v) => { const [x, y] = corte[Math.round(u * M)], s = v * 2 - 1, z = Math.sign(s) * abs(s) ** .8 * d / 2 * (1 - .008 * ((k + sem) % 2)), b = abs(s) > .97 ? .55 : 1; return [x * (b < 1 ? .996 : 1), y0 + y * b + ond(x, z) + (k === n - 1 && y > 0 ? .002 : 0), z]; };
+    l.push(tinge(fecha(grade(M, Z, f)), c, (x, y) => .72 + .32 * min(1, abs(y - y0) < t * .3 && abs(x) > W * .9 ? 1 : max(0, (y - y0) / t + .62)))); for (const s of [-1, 1]) { const p = [0, y0, s * d / 2], id = []; corte.forEach(([x, y], i) => { p.push(x * .996, y0 + y * .55, s * d / 2); if (i) s > 0 ? id.push(0, i, i + 1) : id.push(0, i + 1, i); }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(id); g.computeVertexNormals(); l.push(tinge(g, c, () => .86)); } }
+  return mergeGeometries(l.map(g => g.toNonIndexed()));
+}
+// novelo: o fio dá voltas lado a lado e muda de direção
+export function novelo(R, c, sem = 0) {
+  const l = [tinge(new T.SphereGeometry(R * .90, 12, 9), c, () => .40)], E = new T.Euler(), Q = new T.Quaternion(), e = R * .078; for (let d = 0; d < 4; d++) { Q.setFromEuler(E.set(d * .95 + sem, d * 1.7 + sem * 2, d * .6)); for (let k = -3; k <= 3; k++) { const o = k * .165 + (d % 2 ? .04 : 0), q = new T.TorusGeometry(R * (.93 + d * .018) * cos(o), e, 4, 20).translate(0, 0, R * (.93 + d * .018) * sin(o)); l.push(tinge(q.applyQuaternion(Q), c, (x, y, z) => .58 + .46 * min(1, max(0, (hypot(x, y, z) - R * .90) / (R * .13))))); } } return mergeGeometries(l.map(g => g.toNonIndexed()));
+}
+// meada pendurada: muitos fios que se torcem, presos por uma volta
+export function meada(L, c, galho, sem = 0) {
+  const l = []; for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + sem, r = i ? .019 : 0, f = (b, k, g) => [s * b + cos(a + g) * r * k, 0, sin(a + g) * r * k], P = [[.012, .5, 0, 0], [.038, 1, .5, -.18], [.030, .55, 1, -.31], [.047, 1.1, 1.5, -.58], [.040, 1.05, 2, -.80], [.010, .6, 2.5, -1]].map(([b, k, g, y]) => { const q = f(b, k, g); q[1] = y * L + (i % 3) * .003; return q; }); l.push(tinge(galho(P, .0098, .0098, 5, 9), c, (x, y, z) => .66 + .40 * min(1, hypot(x - s * .036, z) / .026) * (.9 + .1 * sin(y * 190 + i * 2)))); }
+  for (let k = 0; k < 4; k++) l.push(tinge(new T.TorusGeometry(.036 - abs(k - 1.5) * .002, .0052, 5, 16).rotateX(PI / 2 + .05 * (k % 2)).scale(1.35, 1, .8).translate(0, -L * .305 + (k - 1.5) * .0095, 0), c, () => .84)); return mergeGeometries(l.map(g => { const q = g.index ? g.toNonIndexed() : g; for (const n of Object.keys(q.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(n)) q.deleteAttribute(n); return q; }));
+}
+// linha enrolada no carretel: voltas em relevo, mais cheia no meio
+export const linha = (R, h, c) => { const n = 13, p = []; for (let i = 0; i <= n * 2; i++) { const t = i / (n * 2), b = R * (.94 + .07 * sin(t * PI)); p.push(new T.Vector2(i % 2 ? b : b - R * .07, (t - .5) * h)); } return tinge(new T.LatheGeometry(p, 16), c, (x, y, z) => .62 + .44 * min(1, max(0, (hypot(x, z) / R - .87) / .12))); };

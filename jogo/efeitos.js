@@ -71,7 +71,8 @@ export function criaEfeitos(render) {
     #ifdef FOCO
       float f=smoothstep(uLonge.x,uLonge.y,d)*.5; f=max(f,uCine*max(smoothstep(uFoco+.5-.40*uEmb,uFoco+3.2-2.35*uEmb,d),smoothstep(uFoco*.62,uFoco*.3,d))); vec3 fo=texture2D(tFoc,v).rgb;
       #ifdef AGUA
-        fo=fo*(1.-w.a)+w.rgb;
+        vec4 wf=w; if(uEmb>.01){ wf=vec4(0.); for(int i=0;i<48;i++){ float a=float(i)*2.39996, r=sqrt((float(i)+.5)/48.)*.020*uEmb; wf+=texture2D(tAgua,v+vec2(cos(a)*px.x/px.y,sin(a))*r); } wf/=48.; } // com a bússola aberta a água embaça junto
+        fo=fo*(1.-wf.a)+wf.rgb;
       #endif
       x=mix(x,fo,f);
     #endif

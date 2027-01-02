@@ -10,14 +10,16 @@ import { brilho, funde, alivia } from './pintura.js';
 import { feitoDe } from './superficies.js';
 import { vida, sombraArvore, matArvore, LOD } from './blocos.js';
 import { daVila } from './arvores.js';
-import { matRocha } from './pedras.js';
+import { matRocha, pedraSolta } from './pedras.js';
+import { nervura } from './nervura.js';
+import { matSamambaia } from './samambaia.js';
 import { cogumelo, matCogumelo } from './cogumelos.js';
 import { menir, coluna, arco, bloco } from './antigas.js';
 import { lampiao, CRISTAL_X, CRISTAL_Y } from './lampiao.js';
 import { lanterna } from './lanterna.js';
 import { estandarte } from './bandeiras.js';
 import { riscador, C, N } from './bloqueio.js';
-import { texPedra, texTronco } from '../abertura/bosque.js';
+import { texTronco } from '../abertura/bosque.js';
 import * as P from './plantas.js';
 const TAU = Math.PI * 2, RAD = Math.PI / 180, L = C * N, { floor, min, max, hypot, round, abs } = Math, trava = (v, a, b) => min(b, max(a, +v || 0)), piso = (x, z) => max(altura(x, z), degrau(x, z));
 
@@ -45,9 +47,9 @@ const FORMAS = {
 export const NOMES_FORMAS = [...Object.keys(FORMAS), 'haste'];
 
 // ---------- coisas prontas ----------
-let mPl, mPe, mPeV, mVi, mCt, mRo; const planta = () => mPl ||= vida(new T.MeshStandardMaterial({ vertexColors: true, side: DS, roughness: .82 }), { vento: .05, topo: 1, folha: 1, lod: [0, 46] }), pedra = () => mPe ||= new T.MeshStandardMaterial({ ...texPedra(), vertexColors: true, normalScale: new T.Vector2(.9, .9), roughness: 1, color: new T.Color(1.4, 1.38, 1.34) }), antiga = () => mRo ||= matRocha({ musgo: .5, escala: .62 }), cristal = () => mCt ||= new T.MeshPhysicalMaterial({ vertexColors: true, roughness: .16, clearcoat: .6, clearcoatRoughness: .12, emissive: '#3a4c7c', emissiveIntensity: .22 }), secas = () => mPeV ||= vida(new T.MeshStandardMaterial({ vertexColors: true, side: DS, roughness: .85 }), { vento: .09, pe: 1.6, topo: 2.5, folha: 1 });
+let mPl, mSa, mPeV, mVi, mCt, mRo; const planta = () => mPl ||= nervura(vida(new T.MeshStandardMaterial({ vertexColors: true, side: DS, roughness: .82 }), { vento: .05, topo: 1, folha: 1, lod: [0, 46] })), pedra = () => pedraSolta({ userData: { musgo: .4 } }), antiga = () => mRo ||= matRocha({ musgo: .5, escala: .62 }), cristal = () => mCt ||= new T.MeshPhysicalMaterial({ vertexColors: true, roughness: .16, clearcoat: .6, clearcoatRoughness: .12, emissive: '#3a4c7c', emissiveIntensity: .22 }), secas = () => mPeV ||= nervura(vida(new T.MeshStandardMaterial({ vertexColors: true, side: DS, roughness: .85 }), { vento: .09, pe: 1.6, topo: 2.5, folha: 1 }));
 const guarda = new Map(), uma = (k, f) => guarda.get(k) || guarda.set(k, f()).get(k), flor = (nome, raio = .25, diz = '') => ({ diz, raio, planta: 1, alcance: raio > .5 ? 58 : 46, malhas: () => [[uma(nome, () => P[nome]()), planta()]] });
-const arvoreSolta = (chave, geo, r, diz) => ({ diz, raio: 2.1, alcance: 130, arvore: r, malhas: () => [[uma(chave, geo), secas(), { sombra: 1 }]] }), rocha = (chave, op, diz) => ({ diz, raio: .8, alcance: 110, duro: 1, malhas: (M, c, k) => [[uma(chave + k % 3, () => P.rocha(k % 3 + 2, op)), pedra(), { sombra: 1, sobe: .22 }]] });
+const arvoreSolta = (chave, geo, r, diz) => ({ diz, raio: 2.1, alcance: 130, arvore: r, malhas: () => [[uma(chave, geo), secas(), { sombra: 1 }]] }), rocha = (chave, op, diz) => ({ diz, raio: .8, alcance: 110, duro: 1, malhas: (M, c, k) => { const g = uma(chave + k % 3, () => P.rocha(k % 3 + 2, op)); return [[g, pedraSolta(g), { sombra: 1, sobe: .22 }]]; } });
 const mata = (t, diz) => ({ diz, raio: 2.2, alcance: 130, arvore: .42, malhas: M => M.arv[t].map((g, n) => [g, M.mArv[n], { sombra: n < 2, arv: 1, sobe: -.1, de: [0, LOD[0] - 4, LOD[1] - 4][n], ate: [LOD[0] + 4, LOD[1] + 4, 130][n] }]) });
 export const PECAS = {
   arvore: mata(0, 'árvore da mata, copa redonda, 6 m'), 'arvore alta': mata(1, 'árvore alta e fina, 8 m'), 'arvore baixa': mata(2, 'árvore baixa e larga, 4,5 m'),
@@ -55,7 +57,7 @@ export const PECAS = {
   jasmim: arvoreSolta('jasmim', () => P.jasmim(5, ['#d6b45e', '#f1ede0']), .26, 'arvorezinha de flores claras, 3 m'), 'jasmim rosa': arvoreSolta('jasmimR', () => P.jasmim(14, ['#d9b26a', '#e3c3c0']), .26, 'arvorezinha de flores rosadas, 3 m'), 'arvore seca': arvoreSolta('seca', () => P.arvoreSeca(3), .24, 'árvore sem folhas'),
   arbusto: { diz: 'arbusto verde, 1 m', raio: .7, alcance: 62, duro: 0, arvore: .45, baixo: .8, malhas: M => M.arb.map((g, n) => [g, M.mArb[n], { sombra: !n, arv: 1, de: [0, LOD[0] - 4][n], ate: [LOD[0] + 4, LOD[1]][n] }]) },
   'tronco caido': { diz: 'tronco caído com musgo, 2,6 m', raio: 1.4, alcance: 62, duro: 1, malhas: M => [[M.caido, M.mTronco, { sombra: 1, sobe: .13 }]] },
-  samambaia: flor('samambaia', .5), margaridas: flor('margaridas', .22, 'moita de margaridas brancas'), 'flores do campo': flor('campo', .22), papoula: flor('papoula', .22, 'papoulas vermelhas'), 'flor azul': flor('azul', .15), sinos: flor('sinos', .2, 'sininhos brancos'), 'moita de sinos': flor('moitaSinos', .6), hibisco: flor('hibisco', .6, 'arbusto com flores grandes'), 'lirio rosa': flor('lirioRosa', .3), 'lirio vermelho': flor('lirioRubro', .25), 'flor de brasa': flor('brasa', .3, 'laranja avermelhada'), lilas: flor('lilas', .5), 'flor roxa': flor('roxa', .22), heliconia: flor('heliconia', .6, 'folhas largas, 1,2 m'), gengibre: flor('gengibre', .6, 'folhas largas e flor'), 'capim seco': flor('capimSeco', .25),
+  samambaia: { ...flor('samambaia', .5), malhas: () => [[uma('samambaia', () => P.samambaia()), mSa ||= matSamambaia({ lod: [0, 46] })]] }, margaridas: flor('margaridas', .22, 'moita de margaridas brancas'), 'flores do campo': flor('campo', .22), papoula: flor('papoula', .22, 'papoulas vermelhas'), 'flor azul': flor('azul', .15), sinos: flor('sinos', .2, 'sininhos brancos'), 'moita de sinos': { ...flor('moitaSinos', .6), arvore: .42, baixo: 1.6 }, hibisco: { ...flor('hibisco', .6, 'arbusto com flores grandes'), arvore: .44, baixo: 1.6 }, 'lirio rosa': flor('lirioRosa', .3), 'lirio vermelho': flor('lirioRubro', .25), 'flor de brasa': flor('brasa', .3, 'laranja avermelhada'), lilas: flor('lilas', .5), 'flor roxa': flor('roxa', .22), heliconia: flor('heliconia', .6, 'folhas largas, 1,2 m'), gengibre: flor('gengibre', .6, 'folhas largas e flor'), 'capim seco': flor('capimSeco', .25),
   taboa: { ...flor('taboa', .3, 'planta de beira de água'), malhas: () => [[uma('taboa', () => P.taboa(2)), planta()]], molha: 1 }, nenufar: { ...flor('nenufar', .5, 'folha boiando com flor; só na água'), malhas: () => [[uma('nenufar', () => P.nenufar(2, true)), planta()]], boia: 1, molha: 1 },
   pedra: rocha('clara', { tons: ['#97938a', '#c2beb2'], musgo: .45, cortes: 12 }, 'pedra clara, uns 1,2 m'), 'pedra com musgo': rocha('musgosa', { tons: ['#807c74', '#aaa598'], musgo: 1.1, cortes: 15, tam: [1, .85, .9], gasta: .07, liquen: .5 }), 'pedra vermelha': rocha('rubra', { tons: ['#6f4f3a', '#9f7654'], musgo: 0, cortes: 17 }), 'pedra escura': rocha('noite', { tons: ['#363c45', '#646b74'], musgo: 0, cortes: 15 }),
   'pedra de pisar': { diz: 'pedra chata para fazer caminho, 60 cm', raio: .32, alcance: 60, malhas: () => [[uma('pisada', () => P.pisada(1)), pedra(), { sobe: .012 }]] },
